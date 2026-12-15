@@ -8,8 +8,7 @@ for Sweego's options and templates, and a controller concern verifying Sweego's 
 ## Commands
 
 ```sh
-bundle exec rake test                                            # the newest Rails (Gemfile)
-BUNDLE_GEMFILE=gemfiles/rails_8_0.gemfile bundle exec rake test  # the oldest maintained Rails
+bundle exec rake test  # Rails 8.1, the one maintained Rails
 bundle exec rubocop
 ```
 

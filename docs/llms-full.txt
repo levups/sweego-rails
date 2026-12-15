@@ -128,11 +128,10 @@ same transaction as its work ([the guide](https://levups.github.io/sweego-rails/
 
 ```sh
 bundle install
-bundle exec rake test                                            # latest Rails
-BUNDLE_GEMFILE=gemfiles/rails_8_0.gemfile bundle exec rake test  # Rails 8.0
+bundle exec rake test
 bundle exec rubocop
-bundle exec rake docs:highlight                                  # after editing a code block in docs/
-bundle exec rake docs:llms                                       # after editing the README or docs/
+bundle exec rake docs:highlight  # after editing a code block in docs/
+bundle exec rake docs:llms       # after editing the README or docs/
 ```
 
 [CONTRIBUTING.md](https://github.com/levups/sweego-rails/blob/main/CONTRIBUTING.md) says what a pull request needs.
@@ -166,7 +165,7 @@ Treat the API key like a database password: it lives in Rails credentials, never
 gem "sweego-rails"
 ```
 
-Then `bundle install`. The gem needs Ruby 3.3 or later and Rails 8.0 or later, and brings the [sweego](https://levups.github.io/sweego-ruby/) gem, which talks to the API. There is no generator and no initializer to create: the gem adds the `:sweego` delivery method to Action Mailer, `sweego_options` and `sweego_template` to your mailers, and a controller concern for webhooks.
+Then `bundle install`. The gem needs Ruby 3.3 or later and Rails 8.1 or later, and brings the [sweego](https://levups.github.io/sweego-ruby/) gem, which talks to the API. There is no generator and no initializer to create: the gem adds the `:sweego` delivery method to Action Mailer, `sweego_options` and `sweego_template` to your mailers, and a controller concern for webhooks.
 
 A coding agent can install the gem for you with [the prompt on the home page](https://levups.github.io/sweego-rails/index.html#agent).
 
