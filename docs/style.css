@@ -98,7 +98,7 @@ p code, li code { overflow-wrap: anywhere; }
 
 /* On a phone, names stay whole and a wide table scrolls sideways rather than break them letter by letter. */
 .table-scroll { overflow-x: auto; }
-@media (max-width: 40rem) { .options td:first-child { padding-right: 0.75rem; } .options td code { overflow-wrap: normal; } .options td { min-width: 9rem; } }
+@media (max-width: 40rem) { .options { font-size: 0.875rem; } .options td:first-child { white-space: normal; padding-right: 0.75rem; } .options td code { overflow-wrap: normal; } .options td { min-width: 6rem; } }
 .options + .prose { margin-top: 2rem; }
 
 /* Skip link, shown on focus. */

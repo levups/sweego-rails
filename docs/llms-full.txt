@@ -275,7 +275,7 @@ class CustomersMailer < ApplicationMailer
 end
 ```
 
-The id is in the _Templates_ section of Sweego's app. Per Sweego's documentation, variables only work with a single recipient in To: with several, or with Cc and Bcc, every recipient sees the values meant for the first one. Keep the subject and the addresses in the mailer as usual.
+The id is in the _Templates_ section of Sweego's app. Per Sweego's documentation, variables need a single recipient in To: Sweego does not support them with several, and Cc or Bcc recipients see the values meant for the To one. Keep the subject and the addresses in the mailer as usual.
 
 ### Previews
 
@@ -356,7 +356,7 @@ A dropped email is lost. Report it, as the `discard_on` block above does, rather
 | `Sweego::InvalidRequestError` | 400, 404, 409, 413, 422: Sweego refused the email itself | No |
 | `Sweego::InvalidMessageError` | The email breaks a Sweego limit, caught before sending | No |
 
-When Sweego refuses every email, check that the sender's domain is verified and that the API key may send from it: per Sweego's documentation, a key without that domain is refused. And an address that bounced as unknown is blocked for 90 days without any error: Sweego accepts the email, then drops it, as its logs show.
+When Sweego refuses every email, check that the sender's domain is verified and that the API key may send from it: per Sweego's documentation, a key without that domain is refused. An address that bounced as unknown is also blocked for 90 days, before any delivery attempt; Sweego's logs show it as `DROP[suppressed]`, and its documentation does not say whether the API answers with an error then.
 
 ### Webhooks
 
@@ -408,7 +408,7 @@ Per Sweego's documentation, webhooks are in your personal settings: _Add new web
 config.sweego.webhook_secrets = Rails.application.credentials.sweego_webhook_secrets
 ```
 
-Several webhooks posting to the same URL, one per domain for instance, each add their secret to the list. To change a secret, add the new one, deploy, switch in Sweego, then remove the old one. When the secrets depend on the request, a tenant for example, override `sweego_webhook_secrets` in the controller and return that tenant's list.
+Several webhooks posting to the same URL, one per domain for instance, each add their secret to the list. To replace a secret, add the new one to the list before removing the old one: the app accepts both in the meantime. When the secrets depend on the request, a tenant for example, override `sweego_webhook_secrets` in the controller and return that tenant's list.
 
 #### 3. Once and only once
 
@@ -462,7 +462,7 @@ class OrdersMailerTest < ActionMailer::TestCase
 end
 ```
 
-To test the request itself, set `:sweego` for the test and stub `https://api.sweego.io/send` with [WebMock](https://github.com/bblimke/webmock). Never let a test reach the live API.
+To test the request itself, give the test `:sweego` and a key of its own, `OrdersMailer.sweego_settings = {api_key: "test"}`, then stub `https://api.sweego.io/send` with [WebMock](https://github.com/bblimke/webmock). Without a key, the gem raises `ArgumentError` before any request. Never let a test reach the live API.
 
 #### Webhook controllers
 
@@ -520,21 +520,20 @@ end
 An app already sending through Sweego's SMTP keeps its account, its domains and its sender reputation: only the road the email takes to Sweego changes. Done in this order, the switch needs no downtime and can be undone with one setting.
 
 1. **Create an API key** in Sweego ([Before you start](https://levups.github.io/sweego-rails/guide.html#before)), and keep the SMTP access: both work side by side.
-2. **Add the gem and the key** to production's credentials ([Credentials](https://levups.github.io/sweego-rails/guide.html#credentials)). Nothing sends through the API yet.
-3. **Turn Sweego headers into options.** Over SMTP, a mailer sets `X-Campaign-Id`, `X-Campaign-Tags`, `X-Campaign-Type` or `x-swg-dry-run` as headers. Through the API those would go as custom headers, counted against the 5 allowed, and Sweego would no longer read them as campaign settings: replace them with `sweego_options`, which SMTP ignores, so this step ships on its own.
+2. **Add the gem and the key**: the key to production's credentials ([Credentials](https://levups.github.io/sweego-rails/guide.html#credentials)), and the `sweego_settings` line to `config/environments/production.rb` ([Configuration](https://levups.github.io/sweego-rails/guide.html#configuration)), without changing its delivery method. Nothing sends through the API yet, but every mailer can now.
+3. **Add options next to Sweego headers.** Over SMTP, a mailer sets `X-Campaign-Id`, `X-Campaign-Tags`, `X-Campaign-Type` or `x-swg-dry-run` as headers. Through the API, the gem sends those as custom headers, counted against the 5 allowed, and Sweego's documentation does not say it reads them as campaign settings there. SMTP, for its part, ignores `sweego_options`. So give each such mailer the matching `sweego_options` and keep its headers until the clean-up, as long as that stays within 5 `X-` headers: whichever way it sends, a mailer keeps its tags and, on staging, its dry run, rollback included.
 4. **Find the mailers that must stay on SMTP**: those that set `Message-ID`, `In-Reply-To` or `References` to thread replies, or more than 5 `X-` headers. Give them `self.delivery_method = :smtp`, so the next step leaves them alone.
 5. **Switch one mailer**, a frequent one with little at stake, with `self.delivery_method = :sweego`. Deploy, then watch Sweego's logs and your error tracker for a day.
 6. **Switch the others behind a setting**, which an environment variable flips back without a code change:
 
    ```ruby
-   # config/environments/production.rb, next to your smtp_settings, which stay as they are
+   # config/environments/production.rb
    config.action_mailer.delivery_method = ENV.fetch("MAILER_DELIVERY_METHOD", "smtp").to_sym
-   config.action_mailer.sweego_settings = {api_key: Rails.application.credentials.sweego_api_key}
    ```
 
    Deploy: nothing changes yet. Then set `MAILER_DELIVERY_METHOD=sweego` on your servers and restart them one by one. Emails waiting in the queue go out by whichever method is set when their job runs, so none is lost on the way, and removing the variable takes everything back to SMTP.
 7. **Add the retries** ([Retries](https://levups.github.io/sweego-rails/guide.html#retries)), and [webhooks](https://levups.github.io/sweego-rails/guide.html#webhooks) if you want them. Per Sweego's documentation, a webhook watches domains, not a way of sending.
-8. **Clean up** once a week or two has gone by without surprises: remove the setting and `smtp_settings`, then disable the SMTP access in Sweego (_Home › Email › SMTP_), unless a mailer still needs it.
+8. **Clean up** once a week or two has gone by without surprises: remove the setting, the Sweego headers that options now replace and `smtp_settings`, then disable the SMTP access in Sweego (_Home › Email › SMTP_), unless a mailer still needs it.
 
 ### Receiving email
 
