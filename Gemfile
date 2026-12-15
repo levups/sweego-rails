@@ -4,9 +4,6 @@ source "https://rubygems.org"
 
 gemspec
 
-# 2026-12: until sweego 0.1.0 is on RubyGems.
-gem "sweego", github: "levups/sweego-ruby"
-
 group :development, :test do
   gem "minitest"
   gem "rake"
