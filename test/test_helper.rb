@@ -18,7 +18,7 @@ class TestApp < Rails::Application
   config.hosts.clear
   config.action_mailer.delivery_method = :sweego
   config.action_mailer.sweego_settings = {api_key: "key"}
-  config.sweego.webhook_secrets = [["webhook secret"].pack("m0")]
+  config.sweego.webhook_secrets = [["a webhook secret, as long as Sweego's own ones"].pack("m0")]
 end
 TestApp.initialize!
 TestApp.routes.draw do
