@@ -25,7 +25,7 @@ Read https://levups.github.io/sweego-rails/llms-full.txt first and follow it. Th
 - Read the Sweego API key from Rails credentials. Never print it, commit it or ask me to paste it here: tell me the command that lets me add it myself.
 - Make the switch in production reversible with one setting, as the guide's "Moving from Sweego SMTP" section shows.
 - Retry Sweego's temporary errors in deliver_later, and report the emails it drops with Rails.error.
-- If the app should know about bounces and complaints, add the webhook route, a controller including Sweego::Rails::WebhookVerification, and a test that posts a signed event.
+- If the app should know about bounces and complaints, add the webhook route, a controller including SweegoRails::WebhookVerification, and a test that posts a signed event.
 - Run the tests and the linters. Do not send real emails and do not touch production.
 
 When you are done, list what I still have to do in Sweego's dashboard.
@@ -53,6 +53,9 @@ class OrdersMailer < ApplicationMailer
   end
 end
 ```
+
+An unknown option raises `ArgumentError` right there, in the action: a typo fails in tests and in development too,
+not at delivery.
 
 A template built in Sweego replaces the mailer's views:
 
@@ -92,7 +95,7 @@ post "sweego/events", to: "sweego_events#create"
 
 # app/controllers/sweego_events_controller.rb
 class SweegoEventsController < ActionController::API
-  include Sweego::Rails::WebhookVerification
+  include SweegoRails::WebhookVerification
 
   def create
     Bounce.record(sweego_event) if sweego_event.hard_bounce?
@@ -103,7 +106,8 @@ end
 
 An unsigned or stale request gets a 401, a signed body that is not an event a 400; the action only sees verified
 events. Sweego delivers each event at least once: deduplicate on `sweego_event.idempotency_key`. Override
-`sweego_webhook_secrets` in the controller when the secrets depend on the request.
+`sweego_webhook_secrets` in the controller when the secrets depend on the request. In tests,
+`Sweego::Webhook.signature(id:, timestamp:, body:, secret:)` returns the signature Sweego would send.
 
 ## License
 
@@ -114,28 +118,6 @@ MIT, by Level UP Solutions.
 <https://levups.github.io/sweego-rails/guide.html>
 
 From an empty Sweego account to a Rails app that sends through the API, retries what can be retried and listens to Sweego's webhooks. Each step says what it does and why, for someone who has never used Sweego.
-
-### Install with a coding agent
-
-Working with Claude Code, Cursor, Codex or another coding agent? Open it in your app's folder and give it this prompt. It points the agent to this documentation, gathered in one file written for it, and keeps your API key out of the conversation.
-
-```text
-Add the sweego-rails gem to this Rails app, so that Action Mailer sends its emails through the Sweego API instead of SMTP.
-
-Read https://levups.github.io/sweego-rails/llms-full.txt first and follow it. Then:
-- Keep the delivery method this app uses today in development and test.
-- Read the Sweego API key from Rails credentials. Never print it, commit it or ask me to paste it here: tell me the command that lets me add it myself.
-- Make the switch in production reversible with one setting, as the guide's "Moving from Sweego SMTP" section shows.
-- Retry Sweego's temporary errors in deliver_later, and report the emails it drops with Rails.error.
-- If the app should know about bounces and complaints, add the webhook route, a controller including Sweego::Rails::WebhookVerification, and a test that posts a signed event.
-- Run the tests and the linters. Do not send real emails and do not touch production.
-
-When you are done, list what I still have to do in Sweego's dashboard.
-```
-
-[llms.txt](https://levups.github.io/sweego-rails/llms.txt) [llms-full.txt](https://levups.github.io/sweego-rails/llms-full.txt)
-
-`llms.txt` maps this site for agents, and `llms-full.txt` holds the README and the guide in one Markdown file. An agent cannot open your Sweego account, create the API key or set up the webhook for you: [Before you start](https://levups.github.io/sweego-rails/guide.html#before) walks you through those steps in Sweego's dashboard.
 
 ### Before you start
 
@@ -157,6 +139,8 @@ gem "sweego-rails"
 ```
 
 Then `bundle install`. The gem needs Ruby 3.3 or later and Rails 8.0 or later, and brings the [sweego](https://levups.github.io/sweego-ruby/) gem, which talks to the API. There is no generator and no initializer to create: the gem adds the `:sweego` delivery method to Action Mailer, `sweego_options` and `sweego_template` to your mailers, and a controller concern for webhooks.
+
+A coding agent can install the gem for you with [the prompt on the home page](https://levups.github.io/sweego-rails/index.html#agent).
 
 ### Credentials
 
@@ -197,7 +181,7 @@ Your machine does not need a Sweego key. Keep [letter_opener](https://github.com
 config.action_mailer.delivery_method = :letter_opener # or :smtp, to Mailpit on localhost:1025
 ```
 
-`sweego_options` and `sweego_template` still work there: they are recorded on the message, which those delivery methods simply ignore. An email built on a Sweego template shows an empty body in development, since Sweego renders it.
+`sweego_options` and `sweego_template` still work there: they are recorded on the message, which those delivery methods simply ignore, and a misspelled option fails there as it would in production. An email built on a Sweego template shows an empty body in development, since Sweego renders it.
 
 #### Test
 
@@ -231,7 +215,7 @@ end
 | `expires` | A validity date, after which the recipient's mailbox may delete the email: `"1 day"` or `"2026-08-20 16:31:00"`. |
 | `dry_run` | Sweego checks the email without delivering it ([Dry runs](https://levups.github.io/sweego-rails/guide.html#dry-runs)). |
 
-An option the gem does not know raises `ArgumentError` with the list of valid ones. Options set in the action survive `deliver_later`, since the job runs the action again; options set on the message from outside the mailer do not.
+An option the gem does not know raises `ArgumentError`, with the list of valid ones, as soon as `sweego_options` runs in the action rather than at delivery: a typo fails in your tests and in development too. Options set in the action survive `deliver_later`, since the job runs the action again; options set on the message from outside the mailer do not.
 
 #### Headers
 
@@ -306,13 +290,9 @@ Options merge: an action that sets campaign tags keeps the dry run.
 ```ruby
 # config/initializers/sweego.rb
 Rails.application.config.to_prepare do
-  ActionMailer::MailDeliveryJob.class_eval do
-    retry_on Sweego::TransientError, wait: :polynomially_longer, attempts: 10
-
-    discard_on Sweego::InvalidRequestError, Sweego::InvalidMessageError do |job, exception|
-      context = {mailer: job.arguments.first, action: job.arguments.second}
-      Rails.error.report(exception, handled: true, context:)
-    end
+  ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
+  ActionMailer::MailDeliveryJob.discard_on(Sweego::InvalidRequestError, Sweego::InvalidMessageError) do |job, exception|
+    Rails.error.report(exception, handled: true)
   end
 end
 ```
@@ -372,7 +352,7 @@ post "sweego/events", to: "sweego_events#create"
 ```ruby
 # app/controllers/sweego_events_controller.rb
 class SweegoEventsController < ActionController::API
-  include Sweego::Rails::WebhookVerification
+  include SweegoRails::WebhookVerification
 
   def create
     SweegoEventJob.perform_later(request.raw_post) if record_once
@@ -394,8 +374,8 @@ The concern turns off CSRF protection for this controller, checks the signature 
 | Status | When |
 | --- | --- |
 | 401 | An unsigned or forged request, or one whose timestamp is more than five minutes away: a replayed request, or a clock far off. |
-| 400 | A signed body that is not a Sweego event. |
-| 500 | No secret configured: an `ArgumentError` says so, loudly, rather than let anyone sign. |
+| 400 | A signed body that is not a Sweego event: not a JSON object with an `event_type`, or with a `timestamp` that is not a date. |
+| 500 | No secret configured, or one that is empty or not base64: an `ArgumentError` says so, loudly, rather than let anyone sign. |
 
 Inherit from `ActionController::API` or `ActionController::Base` rather than your `ApplicationController` when it requires a signed-in user: Sweego has no session.
 
@@ -466,11 +446,11 @@ To test the request itself, give the test `:sweego` and a key of its own, `Order
 
 #### Webhook controllers
 
-Give the test environment a secret of its own, then sign a request the way Sweego does: an HMAC-SHA256 of the id, the timestamp and the body.
+Give the test environment a secret of its own, then sign each request with `Sweego::Webhook.signature`, which returns the signature Sweego would send for that id, timestamp and body.
 
 ```ruby
 # config/environments/test.rb
-config.sweego.webhook_secrets = [Base64.strict_encode64("test secret")]
+config.sweego.webhook_secrets = [["test secret"].pack("m0")] # base64, as Sweego gives secrets
 ```
 
 ```ruby
@@ -501,9 +481,8 @@ class SweegoEventsControllerTest < ActionDispatch::IntegrationTest
     body = JSON.generate(payload)
     id = "msg_test"
     timestamp = Time.now.to_i.to_s
-    secret = Base64.decode64(Rails.application.config.sweego.webhook_secrets.first)
-    digest = OpenSSL::HMAC.digest("SHA256", secret, "#{id}.#{timestamp}.#{body}")
-    signature = Base64.strict_encode64(digest)
+    secret = Rails.application.config.sweego.webhook_secrets.first
+    signature = Sweego::Webhook.signature(id:, timestamp:, body:, secret:)
 
     post "/sweego/events", params: body, headers: {
       "Content-Type" => "application/json",

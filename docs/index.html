@@ -81,7 +81,7 @@ Read https://levups.github.io/sweego-rails/llms-full.txt first and follow it. Th
 - Read the Sweego API key from Rails credentials. Never print it, commit it or ask me to paste it here: tell me the command that lets me add it myself.
 - Make the switch in production reversible with one setting, as the guide's "Moving from Sweego SMTP" section shows.
 - Retry Sweego's temporary errors in deliver_later, and report the emails it drops with Rails.error.
-- If the app should know about bounces and complaints, add the webhook route, a controller including Sweego::Rails::WebhookVerification, and a test that posts a signed event.
+- If the app should know about bounces and complaints, add the webhook route, a controller including SweegoRails::WebhookVerification, and a test that posts a signed event.
 - Run the tests and the linters. Do not send real emails and do not touch production.
 
 When you are done, list what I still have to do in Sweego's dashboard.</code></pre>
@@ -103,7 +103,7 @@ When you are done, list what I still have to do in Sweego's dashboard.</code></p
         </div>
         <div class="card">
           <h3>Campaign tags and options</h3>
-          <p><code>sweego_options</code> sets the campaign id, tags and type, open tracking, an expiry date or a one-click unsubscribe link for one email, from inside the mailer action. A misspelled option raises with the list of valid ones.</p>
+          <p><code>sweego_options</code> sets the campaign id, tags and type, open tracking, an expiry date or a one-click unsubscribe link for one email, from inside the mailer action. A misspelled option raises in the action, with the list of valid ones, so your tests catch it.</p>
           <p><a href="guide.html#mailers">Mailers and options</a></p>
         </div>
         <div class="card">
@@ -118,7 +118,7 @@ When you are done, list what I still have to do in Sweego's dashboard.</code></p
         </div>
         <div class="card">
           <h3>Verified webhooks</h3>
-          <p>Include <code>Sweego::Rails::WebhookVerification</code> in a controller: it refuses a request Sweego did not sign and hands the action a <code>sweego_event</code> with <code>hard_bounce?</code>, <code>complaint?</code> and an <code>idempotency_key</code> to skip redeliveries.</p>
+          <p>Include <code>SweegoRails::WebhookVerification</code> in a controller: it refuses a request Sweego did not sign and hands the action a <code>sweego_event</code> with <code>hard_bounce?</code>, <code>complaint?</code> and an <code>idempotency_key</code> to skip redeliveries.</p>
           <p><a href="guide.html#webhooks">Webhooks</a></p>
         </div>
         <div class="card">

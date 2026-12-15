@@ -25,7 +25,7 @@ Read https://levups.github.io/sweego-rails/llms-full.txt first and follow it. Th
 - Read the Sweego API key from Rails credentials. Never print it, commit it or ask me to paste it here: tell me the command that lets me add it myself.
 - Make the switch in production reversible with one setting, as the guide's "Moving from Sweego SMTP" section shows.
 - Retry Sweego's temporary errors in deliver_later, and report the emails it drops with Rails.error.
-- If the app should know about bounces and complaints, add the webhook route, a controller including Sweego::Rails::WebhookVerification, and a test that posts a signed event.
+- If the app should know about bounces and complaints, add the webhook route, a controller including SweegoRails::WebhookVerification, and a test that posts a signed event.
 - Run the tests and the linters. Do not send real emails and do not touch production.
 
 When you are done, list what I still have to do in Sweego's dashboard.
@@ -53,6 +53,9 @@ class OrdersMailer < ApplicationMailer
   end
 end
 ```
+
+An unknown option raises `ArgumentError` right there, in the action: a typo fails in tests and in development too,
+not at delivery.
 
 A template built in Sweego replaces the mailer's views:
 
@@ -92,7 +95,7 @@ post "sweego/events", to: "sweego_events#create"
 
 # app/controllers/sweego_events_controller.rb
 class SweegoEventsController < ActionController::API
-  include Sweego::Rails::WebhookVerification
+  include SweegoRails::WebhookVerification
 
   def create
     Bounce.record(sweego_event) if sweego_event.hard_bounce?
@@ -103,7 +106,8 @@ end
 
 An unsigned or stale request gets a 401, a signed body that is not an event a 400; the action only sees verified
 events. Sweego delivers each event at least once: deduplicate on `sweego_event.idempotency_key`. Override
-`sweego_webhook_secrets` in the controller when the secrets depend on the request.
+`sweego_webhook_secrets` in the controller when the secrets depend on the request. In tests,
+`Sweego::Webhook.signature(id:, timestamp:, body:, secret:)` returns the signature Sweego would send.
 
 ## License
 
