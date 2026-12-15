@@ -11,15 +11,17 @@ end
 # The README's recipe: retry_on and discard_on take Sweego's error classes and the TransientError module.
 class RetryingDeliveryJob < ActionMailer::MailDeliveryJob
   retry_on Sweego::TransientError, wait: 0, attempts: 2
-  discard_on Sweego::InvalidRequestError, Sweego::InvalidMessageError
+  discard_on Sweego::InvalidRequestError, Sweego::InvalidMessageError, Sweego::UnreadableAnswerError
 end
 
-class RetryTest < Minitest::Test
+RetriedMailer.delivery_job = RetryingDeliveryJob
+
+class RetryTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
-  def setup
-    ActiveJob::Base.queue_adapter = :test
-    RetriedMailer.delivery_job = RetryingDeliveryJob
+  # The app runs :async; TestHelper swaps this adapter in for each test only.
+  def queue_adapter_for_test
+    ActiveJob::QueueAdapters::TestAdapter.new
   end
 
   def test_a_server_error_is_retried_until_the_send_succeeds

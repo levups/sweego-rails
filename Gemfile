@@ -4,7 +4,7 @@ source "https://rubygems.org"
 
 gemspec
 
-# Until sweego 0.1.0 is on RubyGems.
+# 2026-12: until sweego 0.1.0 is on RubyGems.
 gem "sweego", path: "../sweego-ruby"
 
 group :development, :test do

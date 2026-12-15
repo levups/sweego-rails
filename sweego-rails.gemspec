@@ -24,5 +24,5 @@ Gem::Specification.new do |spec|
   spec.add_dependency "actionmailer", ">= 8.0"
   spec.add_dependency "actionpack", ">= 8.0"
   spec.add_dependency "railties", ">= 8.0"
-  spec.add_dependency "sweego", "~> 0.1"
+  spec.add_dependency "sweego", "~> 0.1.0"
 end
