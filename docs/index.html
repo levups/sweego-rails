@@ -103,7 +103,7 @@ When you are done, list what I still have to do in Sweego's dashboard.</code></p
         </div>
         <div class="card">
           <h3>Campaign tags and options</h3>
-          <p><code>sweego_options</code> sets the campaign id, tags and type, open tracking, an expiry date or a one-click unsubscribe link for one email, from inside the mailer action. A misspelled option raises as soon as the action runs, with the list of valid ones, so a mailer test catches it.</p>
+          <p><code>sweego_options</code> sets the campaign id, tags and type, open tracking, an expiry date or a one-click unsubscribe link for one email, from inside the mailer action. A misspelled option raises when the action or its deliver callbacks run, with the list of valid ones, so a mailer test that delivers the email catches it.</p>
           <p><a href="guide.html#mailers">Mailers and options</a></p>
         </div>
         <div class="card">
@@ -113,7 +113,7 @@ When you are done, list what I still have to do in Sweego's dashboard.</code></p
         </div>
         <div class="card">
           <h3>Retries with deliver_later</h3>
-          <p>Errors are Ruby classes that say whether sending again can work: a timeout, a 5xx or a rate limit includes <code>Sweego::TransientError</code>, which <code>retry_on</code> takes as it is. A message Sweego refuses is dropped and reported.</p>
+          <p>Errors are Ruby classes that say whether sending again can work: a timeout, a 5xx or a rate limit is a <code>Sweego::TransientError</code>, which <code>retry_on</code> takes as it is. An email Sweego refuses is dropped and reported; a wrong key or a restricted account fails the job, which waits in your queue until you fix it.</p>
           <p><a href="guide.html#retries">Retries</a></p>
         </div>
         <div class="card">
