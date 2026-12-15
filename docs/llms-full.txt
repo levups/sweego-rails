@@ -601,7 +601,7 @@ An app already sending through Sweego's SMTP keeps its account, its domains and 
    | `x-swg-dis-t-o` | `track_opens: false` |
    | `Expires` | `expires:` |
 
-   Whichever way it sends, a mailer then keeps its settings, rollback included. The interceptor of [Dry runs](https://levups.github.io/sweego-rails/guide.html#dry-runs) already does so for every mailer: the option through the API, the header through SMTP. Two exceptions raise `Sweego::InvalidMessageError` through the API: a `List-Unsubscribe` header next to the `list_unsubscribe` option, so keep the header alone until the clean-up, since the API forwards it; and the same `X-` header set twice with different values.
+   Whichever way it sends, a mailer then keeps its settings, rollback included. A dry run needs neither in the mailer: the interceptor of [Dry runs](https://levups.github.io/sweego-rails/guide.html#dry-runs) sets the option through the API and the header through SMTP. Two exceptions raise `Sweego::InvalidMessageError` through the API: a `List-Unsubscribe` header next to the `list_unsubscribe` option, so keep the header alone until the clean-up, since the API forwards it; and the same `X-` header set twice with different values.
 4. **Find the mailers that must stay on SMTP**: those that set `Message-ID`, `In-Reply-To` or `References` to thread replies, or more than 5 `X-` headers, and those the API refuses: an email without a To recipient (Cc or Bcc alone), with more than one From or Reply-To address, or with a calendar invitation from `format.ics`. Pin them in production only, so that development and test keep their delivery method:
 
    ```ruby
