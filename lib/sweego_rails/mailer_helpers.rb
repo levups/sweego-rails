@@ -5,6 +5,9 @@ module SweegoRails
   module MailerHelpers
     # `sweego_options campaign_tags: ["welcome"], campaign_type: "transac"`
     def sweego_options(**options)
+      # An action that skips `mail` leaves a NullMail, still reachable from deliver callbacks.
+      return if message.is_a?(ActionMailer::Base::NullMail)
+
       message.sweego_options = message.sweego_options.merge(options)
     end
 

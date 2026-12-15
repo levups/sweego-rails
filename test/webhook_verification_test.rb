@@ -10,18 +10,25 @@ class SweegoEventsController < ActionController::Base
   end
 end
 
+class SweegoApiEventsController < ActionController::API
+  include SweegoRails::WebhookVerification
+
+  def create
+    head :ok
+  end
+end
+
 class WebhookVerificationTest < ActionDispatch::IntegrationTest
   BODY = '{"event_type":"delivered","swg_uid":"02-1"}'
 
-  def post_webhook(body: BODY, signature: sign(body))
-    timestamp = Time.now.to_i.to_s
-    headers = {"webhook-id" => "msg_1", "webhook-timestamp" => timestamp, "webhook-signature" => signature}
-    post "/sweego/events", params: body, headers: headers.merge("Content-Type" => "application/json")
+  def post_webhook(body: BODY, timestamp: Time.now.to_i, signature: sign(body, timestamp), path: "/sweego/events")
+    headers = {"webhook-id" => "msg_1", "webhook-timestamp" => timestamp.to_s, "webhook-signature" => signature}
+    post path, params: body, headers: headers.merge("Content-Type" => "application/json")
   end
 
-  def sign(body)
+  def sign(body, timestamp)
     secret = Rails.application.config.sweego.webhook_secrets.first
-    Sweego::Webhook.signature(id: "msg_1", timestamp: Time.now.to_i, body:, secret:)
+    Sweego::Webhook.signature(id: "msg_1", timestamp:, body:, secret:)
   end
 
   def test_hands_a_signed_webhook_to_the_action
@@ -38,10 +45,15 @@ class WebhookVerificationTest < ActionDispatch::IntegrationTest
   end
 
   def test_refuses_a_signed_body_that_is_not_an_event
-    body = '{"swg_uid":"02-1"}'
-    post_webhook(body:, signature: sign(body))
+    post_webhook(body: '{"swg_uid":"02-1"}')
 
     assert_response :bad_request
+  end
+
+  def test_works_in_an_api_controller
+    post_webhook(path: "/sweego/api_events")
+
+    assert_response :ok
   end
 
   def test_keeps_the_event_out_of_the_routable_actions

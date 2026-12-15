@@ -7,6 +7,7 @@ module SweegoRails
     extend ActiveSupport::Concern
 
     included do
+      # ActionController::API has no forgery protection to skip.
       skip_forgery_protection if respond_to?(:skip_forgery_protection)
       before_action :verify_sweego_signature
       private attr_reader :sweego_event

@@ -21,7 +21,10 @@ class TestApp < Rails::Application
   config.sweego.webhook_secrets = [["webhook secret"].pack("m0")]
 end
 TestApp.initialize!
-TestApp.routes.draw { post "/sweego/events", to: "sweego_events#create" }
+TestApp.routes.draw do
+  post "/sweego/events", to: "sweego_events#create"
+  post "/sweego/api_events", to: "sweego_api_events#create"
+end
 
 class Minitest::Test
   SEND_URL = "https://api.sweego.io/send"
