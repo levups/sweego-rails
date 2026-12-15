@@ -54,9 +54,9 @@ class OrdersMailer < ApplicationMailer
 end
 ```
 
-An unknown option raises `ArgumentError` as soon as the action runs: in a mailer test, a preview or `deliver_now`.
-`deliver_later` alone runs the action in the job, and `assert_enqueued_email_with` never runs it: give each action a
-mailer test that builds the email, and a typo fails there.
+An unknown option raises `ArgumentError` when the action or its deliver callbacks run. `deliver_later` runs both in the
+job, and `assert_enqueued_email_with` runs neither: give each action a mailer test that delivers the email with
+`deliver_now`, on the `:test` delivery method, and a typo fails there.
 
 A template built in Sweego replaces the mailer's views:
 
@@ -71,7 +71,8 @@ After delivery, `message.sweego_delivery` holds Sweego's `transaction_id` and `s
 
 ### Retries
 
-`deliver_later` runs in `ActionMailer::MailDeliveryJob`. Retry what may succeed later, drop what never will:
+`deliver_later` runs in `ActionMailer::MailDeliveryJob`. Retry what may succeed later, drop what never will, and let a
+wrong key or a restricted account fail until you fix it:
 
 ```ruby
 # config/initializers/sweego.rb
@@ -88,12 +89,15 @@ end
 ```
 
 A discarded email is lost, except after `Sweego::UnreadableAnswerError`, where Sweego accepted it but answered
-something unreadable: report it, as above, rather than drop it silently.
+something unreadable: report it, as above, rather than drop it silently. `Sweego::AuthenticationError` (401) and
+`Sweego::ForbiddenError` (403) are neither retried nor dropped: the job fails and stays in your queue, to retry once
+the key or the account is fixed.
 
 ## Webhooks
 
 ```ruby
-# config/application.rb: the base64 secret of each Sweego webhook that posts to the app
+# config/environments/production.rb, next to sweego_settings (test.rb sets its own):
+# the base64 secret of each Sweego webhook that posts to the app
 config.sweego.webhook_secrets = Rails.application.credentials.sweego_webhook_secrets
 
 # config/routes.rb
