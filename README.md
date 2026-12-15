@@ -76,7 +76,7 @@ wrong key or a restricted account fail until you fix it:
 
 ```ruby
 # config/initializers/sweego.rb
-Rails.application.config.to_prepare do
+Rails.application.config.after_initialize do
   ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
   ActionMailer::MailDeliveryJob.discard_on(
     Sweego::InvalidRequestError,
