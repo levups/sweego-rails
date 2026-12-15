@@ -48,9 +48,13 @@ After delivery, `message.sweego_delivery` holds Sweego's `transaction_id` and `s
 # config/initializers/sweego.rb
 Rails.application.config.to_prepare do
   ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
-  ActionMailer::MailDeliveryJob.discard_on(Sweego::InvalidRequestError, Sweego::InvalidMessageError)
+  ActionMailer::MailDeliveryJob.discard_on(Sweego::InvalidRequestError, Sweego::InvalidMessageError) do |job, exception|
+    Rails.error.report(exception, handled: true)
+  end
 end
 ```
+
+A discarded email is lost: report it, as above, rather than drop it silently.
 
 ## Webhooks
 

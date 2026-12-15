@@ -5,6 +5,7 @@ require "webmock/minitest"
 require "rails"
 require "action_controller/railtie"
 require "action_mailer/railtie"
+require "active_job/railtie"
 require "sweego-rails"
 
 class TestApp < Rails::Application

@@ -11,6 +11,7 @@ module Sweego
         skip_forgery_protection if respond_to?(:skip_forgery_protection)
         before_action :verify_sweego_signature
         attr_reader :sweego_event
+        private :sweego_event
       end
 
       private
