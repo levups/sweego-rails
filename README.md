@@ -54,8 +54,9 @@ class OrdersMailer < ApplicationMailer
 end
 ```
 
-An unknown option raises `ArgumentError` right there, in the action: a typo fails in tests and in development too,
-not at delivery.
+An unknown option raises `ArgumentError` as soon as the action runs: in a mailer test, a preview or `deliver_now`.
+`deliver_later` alone runs the action in the job, and `assert_enqueued_email_with` never runs it: give each action a
+mailer test that builds the email, and a typo fails there.
 
 A template built in Sweego replaces the mailer's views:
 
@@ -76,13 +77,18 @@ After delivery, `message.sweego_delivery` holds Sweego's `transaction_id` and `s
 # config/initializers/sweego.rb
 Rails.application.config.to_prepare do
   ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
-  ActionMailer::MailDeliveryJob.discard_on(Sweego::InvalidRequestError, Sweego::InvalidMessageError) do |job, exception|
+  ActionMailer::MailDeliveryJob.discard_on(
+    Sweego::InvalidRequestError,
+    Sweego::InvalidMessageError,
+    Sweego::UnreadableAnswerError # Sweego accepted it: a retry would send it twice
+  ) do |job, exception|
     Rails.error.report(exception, handled: true)
   end
 end
 ```
 
-A discarded email is lost: report it, as above, rather than drop it silently.
+A discarded email is lost, except after `Sweego::UnreadableAnswerError`, where Sweego accepted it but answered
+something unreadable: report it, as above, rather than drop it silently.
 
 ## Webhooks
 
@@ -98,16 +104,34 @@ class SweegoEventsController < ActionController::API
   include SweegoRails::WebhookVerification
 
   def create
-    Bounce.record(sweego_event) if sweego_event.hard_bounce?
-    head :ok
+    if SweegoEventJob.perform_later(sweego_event.payload)
+      head :ok
+    else
+      head :service_unavailable
+    end
   end
 end
 ```
 
 An unsigned or stale request gets a 401, a signed body that is not an event a 400; the action only sees verified
-events. Sweego delivers each event at least once: deduplicate on `sweego_event.idempotency_key`. Override
+events. The action answers 2xx only once the event is queued, so that Sweego sends it again if queueing fails. Sweego
+delivers each event at least once: the job deduplicates on the event's `idempotency_key`, under a unique index, in the
+same transaction as its work ([the guide](https://levups.github.io/sweego-rails/guide.html#webhooks) shows it). Override
 `sweego_webhook_secrets` in the controller when the secrets depend on the request. In tests,
 `Sweego::Webhook.signature(id:, timestamp:, body:, secret:)` returns the signature Sweego would send.
+
+## Development
+
+```sh
+bundle install
+bundle exec rake test                                            # latest Rails
+BUNDLE_GEMFILE=gemfiles/rails_8_0.gemfile bundle exec rake test  # Rails 8.0
+bundle exec rubocop
+bundle exec rake docs:highlight                                  # after editing a code block in docs/
+bundle exec rake docs:llms                                       # after editing the README or docs/
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request needs.
 
 ## License
 

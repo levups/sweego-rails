@@ -87,7 +87,7 @@
 <pre><code class="language-yaml"><span class="na">sweego_api_key</span><span class="pi">:</span> <span class="s2">"</span><span class="s">the</span><span class="nv"> </span><span class="s">key</span><span class="nv"> </span><span class="s">copied</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">Sweego"</span>
 <span class="na">sweego_webhook_secrets</span><span class="pi">:</span>
   <span class="pi">-</span> <span class="s2">"</span><span class="s">the</span><span class="nv"> </span><span class="s">secret</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">webhook,</span><span class="nv"> </span><span class="s">as</span><span class="nv"> </span><span class="s">Sweego</span><span class="nv"> </span><span class="s">shows</span><span class="nv"> </span><span class="s">it"</span></code></pre>
-        <p>The encryption key, <code>config/credentials/production.key</code>, stays out of git; on your servers it goes in the <code>RAILS_MASTER_KEY</code> environment variable. Prefer environment variables throughout? <code>ENV.fetch("SWEEGO_API_KEY")</code> works the same in every snippet below.</p>
+        <p>The encryption key, <code>config/credentials/production.key</code>, stays out of git; on your servers it goes in the <code>RAILS_MASTER_KEY</code> environment variable. Prefer environment variables? Read them with <code>ENV["SWEEGO_API_KEY"]</code> rather than <code>ENV.fetch</code>, which raises at boot wherever the variable is missing, such as a Docker build running <code>assets:precompile</code>; a <code>nil</code> key falls back to <code>SWEEGO_API_KEY</code>, and the gem only needs it at the first send. Several webhook secrets fit in one variable, comma-separated: <code>ENV.fetch("SWEEGO_WEBHOOK_SECRETS", "").split(",")</code>.</p>
       </div>
     </section>
 
@@ -98,7 +98,7 @@
 <pre><code class="language-ruby"><span class="c1"># config/environments/production.rb</span>
 <span class="n">config</span><span class="p">.</span><span class="nf">action_mailer</span><span class="p">.</span><span class="nf">delivery_method</span> <span class="o">=</span> <span class="ss">:sweego</span>
 <span class="n">config</span><span class="p">.</span><span class="nf">action_mailer</span><span class="p">.</span><span class="nf">sweego_settings</span> <span class="o">=</span> <span class="p">{</span><span class="ss">api_key: </span><span class="no">Rails</span><span class="p">.</span><span class="nf">application</span><span class="p">.</span><span class="nf">credentials</span><span class="p">.</span><span class="nf">sweego_api_key</span><span class="p">}</span></code></pre>
-        <p><code>sweego_settings</code> takes <code>api_key</code> and, for a test server, <code>base_url</code> (<code>https://api.sweego.io</code> by default). Leave <code>raise_delivery_errors</code> at <code>true</code>, its default in production: set to <code>false</code>, Action Mailer swallows Sweego's errors, so a failed email is neither retried nor reported.</p>
+        <p><code>sweego_settings</code> takes <code>api_key</code> and, for a test server, <code>base_url</code>, an origin without a path (<code>https://api.sweego.io</code> by default; a path raises <code>ArgumentError</code>). Left out or <code>nil</code>, <code>api_key</code> falls back to the <code>SWEEGO_API_KEY</code> environment variable. Leave <code>raise_delivery_errors</code> at <code>true</code>, its default in production: set to <code>false</code>, Action Mailer swallows Sweego's errors, so a failed email is neither retried nor reported.</p>
         <h3>Development: keep what you have</h3>
         <p>Your machine does not need a Sweego key. Keep <a href="https://github.com/ryanb/letter_opener">letter_opener</a>, <a href="https://mailpit.axllent.org">Mailpit</a> over SMTP, or whatever opens your emails today:</p>
 <pre><code class="language-ruby"><span class="c1"># config/environments/development.rb</span>
@@ -129,16 +129,17 @@
             <tr><td><code>campaign_tags</code></td><td>Up to 5 tags, letters, digits and dashes, 20 characters each, to filter logs and statistics.</td></tr>
             <tr><td><code>campaign_type</code></td><td><code>"transac"</code>, <code>"newsletter"</code> or <code>"market"</code>.</td></tr>
             <tr><td><code>template_id</code>, <code>variables</code></td><td>A Sweego template instead of the mailer's views: use <code>sweego_template</code> (<a href="#templates">Templates</a>).</td></tr>
-            <tr><td><code>list_unsubscribe</code></td><td>The <code>List-Unsubscribe</code> header, <code>{method: "one-click", value: "https://..."}</code>. It replaces Sweego's own unsubscribe handling.</td></tr>
+            <tr><td><code>list_unsubscribe</code></td><td>The <code>List-Unsubscribe</code> header, <code>{method: "one-click", value: "&lt;https://example.com/unsubscribe&gt;"}</code>, angle brackets included: Sweego takes <code>&lt;https://URL&gt;</code> or <code>&lt;mailto:EMAIL&gt;,&lt;https://URL&gt;</code>. It replaces Sweego's own unsubscribe handling.</td></tr>
             <tr><td><code>track_opens</code></td><td>Turns open tracking on or off for this email.</td></tr>
             <tr><td><code>expires</code></td><td>A validity date, after which the recipient's mailbox may delete the email: <code>"1 day"</code> or <code>"2026-08-20 16:31:00"</code>.</td></tr>
             <tr><td><code>dry_run</code></td><td>Sweego checks the email without delivering it (<a href="#dry-runs">Dry runs</a>).</td></tr>
           </tbody>
         </table>
         </div>
-        <p>An option the gem does not know raises <code>ArgumentError</code>, with the list of valid ones, as soon as <code>sweego_options</code> runs in the action rather than at delivery: a typo fails in your tests and in development too. Options set in the action survive <code>deliver_later</code>, since the job runs the action again; options set on the message from outside the mailer do not.</p>
+        <p>An option the gem does not know raises <code>ArgumentError</code>, with the list of valid ones, as soon as the action runs: in a mailer test, a preview or <code>deliver_now</code>. <code>deliver_later</code> alone runs the action in the job, and <code>assert_enqueued_email_with</code> never runs it, so give each action a mailer test that builds the email: a typo then fails in your tests. Options set in the action survive <code>deliver_later</code>, since the job runs the action again; options set on the message from outside the mailer do not.</p>
         <h3>Headers</h3>
-        <p>Per Sweego's documentation, the API takes 5 custom headers at most and adds <code>X-</code> to each name itself. The gem sends your <code>X-</code> headers without their prefix, and a sixth one raises <code>Sweego::InvalidMessageError</code> before anything is sent. <code>List-Unsubscribe</code> and <code>List-Unsubscribe-Post</code> go through as they are. Since every other header gets the prefix, <code>Message-ID</code>, <code>In-Reply-To</code> and <code>References</code> cannot be set through the API: a mailer that threads replies stays on SMTP (<a href="#migrating">Moving from Sweego SMTP</a> shows how).</p>
+        <p>Per Sweego's documentation, the API takes 5 custom headers at most and adds <code>X-</code> to each name itself. The gem sends your <code>X-</code> headers without their prefix, <code>List-Unsubscribe</code> and <code>List-Unsubscribe-Post</code> as they are, and drops every other header. Since every header gets the prefix, <code>Message-ID</code>, <code>In-Reply-To</code> and <code>References</code> cannot be set through the API: a mailer that threads replies stays on SMTP (<a href="#migrating">Moving from Sweego SMTP</a> shows how).</p>
+        <p>What Sweego cannot send raises <code>Sweego::InvalidMessageError</code> before anything is sent: an email without a To recipient (Cc or Bcc alone), with more than one From or Reply-To address, or with a part that is neither text, HTML nor an attachment, such as a calendar invitation from <code>format.ics</code>; a sixth <code>X-</code> header, or the same one twice with different values; <code>List-Unsubscribe</code> set both as a header and with <code>sweego_options</code>.</p>
         <h3>What Sweego answers</h3>
         <p>After delivery, <code>message.sweego_delivery</code> holds Sweego's answer: <code>transaction_id</code> for the call, and <code>swg_uids</code>, one id per recipient, which every webhook about that email repeats. With <code>deliver_later</code> the message lives in the job, so keep those ids with an observer, which Action Mailer calls after each delivery:</p>
 <pre><code class="language-ruby"><span class="c1"># app/mailers/sweego_delivery_observer.rb</span>
@@ -146,14 +147,16 @@
   <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">delivered_email</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
     <span class="k">return</span> <span class="k">unless</span> <span class="n">message</span><span class="p">.</span><span class="nf">sweego_delivery</span>
 
-    <span class="n">message</span><span class="p">.</span><span class="nf">sweego_delivery</span><span class="p">.</span><span class="nf">swg_uids</span><span class="p">.</span><span class="nf">each</span> <span class="k">do</span> <span class="o">|</span><span class="n">email</span><span class="p">,</span> <span class="n">swg_uid</span><span class="o">|</span>
-      <span class="no">SentEmail</span><span class="p">.</span><span class="nf">create!</span><span class="p">(</span><span class="n">swg_uid</span><span class="p">:,</span> <span class="n">email</span><span class="p">:,</span> <span class="ss">mailer: </span><span class="n">message</span><span class="p">.</span><span class="nf">delivery_handler</span><span class="p">.</span><span class="nf">name</span><span class="p">)</span>
+    <span class="no">Rails</span><span class="p">.</span><span class="nf">error</span><span class="p">.</span><span class="nf">handle</span> <span class="k">do</span>
+      <span class="n">message</span><span class="p">.</span><span class="nf">sweego_delivery</span><span class="p">.</span><span class="nf">swg_uids</span><span class="p">.</span><span class="nf">each</span> <span class="k">do</span> <span class="o">|</span><span class="n">email</span><span class="p">,</span> <span class="n">swg_uid</span><span class="o">|</span>
+        <span class="no">SentEmail</span><span class="p">.</span><span class="nf">create!</span><span class="p">(</span><span class="n">swg_uid</span><span class="p">:,</span> <span class="n">email</span><span class="p">:,</span> <span class="ss">mailer: </span><span class="n">message</span><span class="p">.</span><span class="nf">delivery_handler</span><span class="p">.</span><span class="nf">name</span><span class="p">)</span>
+      <span class="k">end</span>
     <span class="k">end</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
 <pre><code class="language-ruby"><span class="c1"># config/application.rb</span>
 <span class="n">config</span><span class="p">.</span><span class="nf">action_mailer</span><span class="p">.</span><span class="nf">observers</span> <span class="o">=</span> <span class="sx">%w[SweegoDeliveryObserver]</span></code></pre>
-        <p><code>SentEmail</code> stands for a model of your own; the observer runs on every delivery method, hence the guard.</p>
+        <p><code>SentEmail</code> stands for a model of your own; the observer runs on every delivery method, hence the guard. It runs once Sweego has accepted the email, so an exception there would fail the delivery job and its retry would send the email again: <code>Rails.error.handle</code> reports the error instead of raising it.</p>
       </div>
     </section>
 
@@ -184,11 +187,16 @@
       <div class="prose">
         <p>Per Sweego's documentation, a dry run takes the email through Sweego and routes it to an internal server instead of the recipient: nothing reaches a real mailbox. One email at a time:</p>
 <pre><code class="language-ruby"><span class="n">sweego_options</span> <span class="ss">dry_run: </span><span class="kp">true</span></code></pre>
-        <p>Every email of a staging server or a review app, from an environment variable you set there only:</p>
-<pre><code class="language-ruby"><span class="k">class</span> <span class="nc">ApplicationMailer</span> <span class="o">&lt;</span> <span class="no">ActionMailer</span><span class="o">::</span><span class="no">Base</span>
-  <span class="n">before_action</span> <span class="p">{</span> <span class="n">sweego_options</span> <span class="ss">dry_run: </span><span class="kp">true</span> <span class="k">if</span> <span class="no">ENV</span><span class="p">[</span><span class="s2">"SWEEGO_DRY_RUN"</span><span class="p">]</span> <span class="p">}</span>
+        <p>Every email of a staging server or a review app, from an environment variable you set there only, with an interceptor: Action Mailer runs it just before each delivery, for every mailer, including those that do not inherit from <code>ApplicationMailer</code>, such as Devise's.</p>
+<pre><code class="language-ruby"><span class="c1"># app/mailers/sweego_dry_run_interceptor.rb</span>
+<span class="k">class</span> <span class="nc">SweegoDryRunInterceptor</span>
+  <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">delivering_email</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+    <span class="n">message</span><span class="p">.</span><span class="nf">sweego_options</span> <span class="o">=</span> <span class="n">message</span><span class="p">.</span><span class="nf">sweego_options</span><span class="p">.</span><span class="nf">merge</span><span class="p">(</span><span class="ss">dry_run: </span><span class="kp">true</span><span class="p">)</span>
+  <span class="k">end</span>
 <span class="k">end</span></code></pre>
-        <p>Options merge: an action that sets campaign tags keeps the dry run.</p>
+<pre><code class="language-ruby"><span class="c1"># config/environments/production.rb, which staging and review apps run too</span>
+<span class="n">config</span><span class="p">.</span><span class="nf">action_mailer</span><span class="p">.</span><span class="nf">interceptors</span> <span class="o">=</span> <span class="sx">%w[SweegoDryRunInterceptor]</span> <span class="k">if</span> <span class="no">ENV</span><span class="p">[</span><span class="s2">"SWEEGO_DRY_RUN"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"true"</span></code></pre>
+        <p>The interceptor merges the dry run into the options the action set, campaign tags included. It assigns a new hash: <code>message.sweego_options</code> is frozen, and the setter is what checks the options. Only <code>"true"</code> turns it on, so <code>SWEEGO_DRY_RUN=false</code> means what it says.</p>
       </div>
     </section>
 
@@ -199,7 +207,11 @@
 <pre><code class="language-ruby"><span class="c1"># config/initializers/sweego.rb</span>
 <span class="no">Rails</span><span class="p">.</span><span class="nf">application</span><span class="p">.</span><span class="nf">config</span><span class="p">.</span><span class="nf">to_prepare</span> <span class="k">do</span>
   <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span><span class="p">.</span><span class="nf">retry_on</span><span class="p">(</span><span class="no">Sweego</span><span class="o">::</span><span class="no">TransientError</span><span class="p">,</span> <span class="ss">wait: :polynomially_longer</span><span class="p">,</span> <span class="ss">attempts: </span><span class="mi">10</span><span class="p">)</span>
-  <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span><span class="p">.</span><span class="nf">discard_on</span><span class="p">(</span><span class="no">Sweego</span><span class="o">::</span><span class="no">InvalidRequestError</span><span class="p">,</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">InvalidMessageError</span><span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">job</span><span class="p">,</span> <span class="n">exception</span><span class="o">|</span>
+  <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span><span class="p">.</span><span class="nf">discard_on</span><span class="p">(</span>
+    <span class="no">Sweego</span><span class="o">::</span><span class="no">InvalidRequestError</span><span class="p">,</span>
+    <span class="no">Sweego</span><span class="o">::</span><span class="no">InvalidMessageError</span><span class="p">,</span>
+    <span class="no">Sweego</span><span class="o">::</span><span class="no">UnreadableAnswerError</span> <span class="c1"># Sweego accepted it: a retry would send it twice</span>
+  <span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">job</span><span class="p">,</span> <span class="n">exception</span><span class="o">|</span>
     <span class="no">Rails</span><span class="p">.</span><span class="nf">error</span><span class="p">.</span><span class="nf">report</span><span class="p">(</span><span class="n">exception</span><span class="p">,</span> <span class="ss">handled: </span><span class="kp">true</span><span class="p">)</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
@@ -225,18 +237,19 @@
     <section id="errors" aria-labelledby="errors-title">
       <h2 id="errors-title">Dropped emails and errors</h2>
       <div class="prose">
-        <p>A dropped email is lost. Report it, as the <code>discard_on</code> block above does, rather than drop it silently: <code>Rails.error.report</code> reaches your error tracker when it subscribes to Rails' error reporter, as most do. The error's <code>status</code> and <code>body</code> say what Sweego refused.</p>
+        <p>A dropped email is lost, except after <code>Sweego::UnreadableAnswerError</code>, where Sweego accepted it. Report it, as the <code>discard_on</code> block above does, rather than drop it silently: <code>Rails.error.report</code> reaches your error tracker when it subscribes to Rails' error reporter, as most do. The error's <code>status</code> and <code>body</code> say what Sweego refused.</p>
         <div class="table-scroll">
         <table class="options">
           <thead><tr><th>Error</th><th>When</th><th>Send again?</th></tr></thead>
           <tbody>
-            <tr><td><code>Sweego::<wbr>ConnectionError</code></td><td>Timeout, refused or reset connection, TLS</td><td>Yes, but it may have gone out</td></tr>
+            <tr><td><code>Sweego::<wbr>ConnectionError</code></td><td>Timeout, refused or reset connection, TLS, garbled answer</td><td>Yes, but it may have gone out</td></tr>
             <tr><td><code>Sweego::<wbr>ServerError</code></td><td>5xx</td><td>Yes</td></tr>
             <tr><td><code>Sweego::<wbr>RateLimitError</code></td><td>429</td><td>Yes</td></tr>
             <tr><td><code>Sweego::<wbr>AuthenticationError</code></td><td>401: wrong or revoked API key</td><td>After fixing the key</td></tr>
             <tr><td><code>Sweego::<wbr>ForbiddenError</code></td><td>403: Sweego restricted the account</td><td>After Sweego lifts it</td></tr>
             <tr><td><code>Sweego::<wbr>InvalidRequestError</code></td><td>400, 404, 409, 413, 422: Sweego refused the email itself</td><td>No</td></tr>
             <tr><td><code>Sweego::<wbr>InvalidMessageError</code></td><td>The email breaks a Sweego limit, caught before sending</td><td>No</td></tr>
+            <tr><td><code>Sweego::<wbr>UnreadableAnswerError</code></td><td>Sweego answered 2xx, but its answer cannot be read</td><td>No: the email went out</td></tr>
           </tbody>
         </table>
         </div>
@@ -256,26 +269,21 @@
   <span class="kp">include</span> <span class="no">SweegoRails</span><span class="o">::</span><span class="no">WebhookVerification</span>
 
   <span class="k">def</span> <span class="nf">create</span>
-    <span class="no">SweegoEventJob</span><span class="p">.</span><span class="nf">perform_later</span><span class="p">(</span><span class="n">request</span><span class="p">.</span><span class="nf">raw_post</span><span class="p">)</span> <span class="k">if</span> <span class="n">record_once</span>
-    <span class="n">head</span> <span class="ss">:ok</span>
-  <span class="k">end</span>
-
-  <span class="kp">private</span>
-
-  <span class="k">def</span> <span class="nf">record_once</span>
-    <span class="no">ProcessedSweegoEvent</span><span class="p">.</span><span class="nf">create!</span><span class="p">(</span><span class="ss">idempotency_key: </span><span class="n">sweego_event</span><span class="p">.</span><span class="nf">idempotency_key</span><span class="p">)</span>
-  <span class="k">rescue</span> <span class="no">ActiveRecord</span><span class="o">::</span><span class="no">RecordNotUnique</span>
-    <span class="kp">false</span>
+    <span class="k">if</span> <span class="no">SweegoEventJob</span><span class="p">.</span><span class="nf">perform_later</span><span class="p">(</span><span class="n">sweego_event</span><span class="p">.</span><span class="nf">payload</span><span class="p">)</span>
+      <span class="n">head</span> <span class="ss">:ok</span>
+    <span class="k">else</span>
+      <span class="n">head</span> <span class="ss">:service_unavailable</span>
+    <span class="k">end</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
-        <p>The concern turns off CSRF protection for this controller, checks the signature before the action and hands it <code>sweego_event</code>. It answers by itself when the check fails:</p>
+        <p>The concern turns off CSRF protection for this controller, checks the signature before the action and hands it <code>sweego_event</code>. The action only queues the event, so it answers well within Sweego's 10 seconds, and answers 2xx only once the job is queued: when <code>perform_later</code> raises (a 500) or returns <code>false</code> (a 503), Sweego sends the event again rather than lose it. It queues <code>sweego_event.payload</code>, the parsed event, rather than <code>request.raw_post</code>: the raw body is binary, and a queue that stores its jobs as JSON refuses one with accented letters. The concern answers by itself when the check fails:</p>
         <div class="table-scroll">
         <table class="options">
           <thead><tr><th>Status</th><th>When</th></tr></thead>
           <tbody>
             <tr><td>401</td><td>An unsigned or forged request, or one whose timestamp is more than five minutes away: a replayed request, or a clock far off.</td></tr>
-            <tr><td>400</td><td>A signed body that is not a Sweego event: not a JSON object with an <code>event_type</code>, or with a <code>timestamp</code> that is not a date.</td></tr>
-            <tr><td>500</td><td>No secret configured, or one that is empty or not base64: an <code>ArgumentError</code> says so, loudly, rather than let anyone sign.</td></tr>
+            <tr><td>400</td><td>A signed body that is not a Sweego event: not a JSON object with an <code>event_type</code>, or with a <code>timestamp</code> that is not a date string.</td></tr>
+            <tr><td>500</td><td>No secret configured, or one that is not base64 or decodes to fewer than 32 bytes (Sweego's are 48): an <code>ArgumentError</code> says so, loudly, rather than let anyone sign. Every secret of the list is checked on each request, so a bad one fails even when another one matches.</td></tr>
           </tbody>
         </table>
         </div>
@@ -286,21 +294,31 @@
 <span class="n">config</span><span class="p">.</span><span class="nf">sweego</span><span class="p">.</span><span class="nf">webhook_secrets</span> <span class="o">=</span> <span class="no">Rails</span><span class="p">.</span><span class="nf">application</span><span class="p">.</span><span class="nf">credentials</span><span class="p">.</span><span class="nf">sweego_webhook_secrets</span></code></pre>
         <p>Several webhooks posting to the same URL, one per domain for instance, each add their secret to the list. To replace a secret, add the new one to the list before removing the old one: the app accepts both in the meantime. When the secrets depend on the request, a tenant for example, override <code>sweego_webhook_secrets</code> in the controller and return that tenant's list.</p>
         <h3>3. Once and only once</h3>
-        <p>Sweego delivers each event at least once. Per its documentation, when your app answers with a 4xx or 5xx, or takes more than 10 seconds, Sweego sends the event again every 15 minutes, up to 20 times, about five hours. An event your app handled but answered too late therefore comes back. <code>sweego_event.idempotency_key</code> is the same on every redelivery of an event: store it under a unique index, as the controller above does, and skip a key you already have.</p>
-<pre><code class="language-ruby"><span class="c1"># db/migrate/20260101000000_create_processed_sweego_events.rb</span>
-<span class="k">class</span> <span class="nc">CreateProcessedSweegoEvents</span> <span class="o">&lt;</span> <span class="no">ActiveRecord</span><span class="o">::</span><span class="no">Migration</span><span class="p">[</span><span class="mf">8.1</span><span class="p">]</span>
-  <span class="k">def</span> <span class="nf">change</span>
-    <span class="n">create_table</span> <span class="ss">:processed_sweego_events</span> <span class="k">do</span> <span class="o">|</span><span class="n">t</span><span class="o">|</span>
-      <span class="n">t</span><span class="p">.</span><span class="nf">string</span> <span class="ss">:idempotency_key</span><span class="p">,</span> <span class="ss">null: </span><span class="kp">false</span><span class="p">,</span> <span class="ss">index: </span><span class="p">{</span><span class="ss">unique: </span><span class="kp">true</span><span class="p">}</span>
-      <span class="n">t</span><span class="p">.</span><span class="nf">timestamps</span>
-    <span class="k">end</span>
-  <span class="k">end</span>
-<span class="k">end</span></code></pre>
-        <p>Do not deduplicate on the <code>webhook-id</code> header: per Sweego's documentation, it changes with every attempt. Nor on <code>swg_uid</code> alone, which all the events of one email share. Keep the keys a few days, longer than Sweego's five hours of retries, then delete them. The job does the work, so the controller answers well within the 10 seconds.</p>
+        <p>Sweego delivers each event at least once. Per its documentation, when your app answers with a 4xx or 5xx, or takes more than 10 seconds, Sweego sends the event again every 15 minutes, up to 20 times, about five hours. An event your app handled but answered too late therefore comes back. <code>sweego_event.idempotency_key</code> is the same on every redelivery of an event: the job below stores it under a unique index, in the same transaction as its work, and skips a key it already has. If the work fails, the key goes with it, and the job's retry handles the event again. Create the table with a unique index on the key:</p>
+<pre><code class="language-shell">bin/rails generate migration CreateProcessedSweegoEvents idempotency_key:string:uniq
+bin/rails db:migrate</code></pre>
+        <p>Do not deduplicate on the <code>webhook-id</code> header: per Sweego's documentation, it changes with every attempt. Nor on <code>swg_uid</code> alone, which all the events of one email share. Keep the keys a few days, longer than Sweego's five hours of retries, then delete them.</p>
         <h3>4. Bounces and complaints</h3>
 <pre><code class="language-ruby"><span class="k">class</span> <span class="nc">SweegoEventJob</span> <span class="o">&lt;</span> <span class="no">ApplicationJob</span>
-  <span class="k">def</span> <span class="nf">perform</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-    <span class="n">event</span> <span class="o">=</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="o">::</span><span class="no">Event</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+  <span class="k">def</span> <span class="nf">perform</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="o">::</span><span class="no">Event</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">(</span><span class="n">payload</span><span class="p">))</span>
+    <span class="no">ProcessedSweegoEvent</span><span class="p">.</span><span class="nf">transaction</span> <span class="k">do</span>
+      <span class="n">handle</span><span class="p">(</span><span class="n">event</span><span class="p">)</span> <span class="k">if</span> <span class="n">first_copy?</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+
+  <span class="kp">private</span>
+
+  <span class="c1"># Only the key's own conflict means a redelivery: a unique violation in handle must fail the job.</span>
+  <span class="k">def</span> <span class="nf">first_copy?</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
+    <span class="no">ProcessedSweegoEvent</span><span class="p">.</span><span class="nf">transaction</span><span class="p">(</span><span class="ss">requires_new: </span><span class="kp">true</span><span class="p">)</span> <span class="k">do</span>
+      <span class="no">ProcessedSweegoEvent</span><span class="p">.</span><span class="nf">create!</span><span class="p">(</span><span class="ss">idempotency_key: </span><span class="n">event</span><span class="p">.</span><span class="nf">idempotency_key</span><span class="p">)</span>
+    <span class="k">end</span>
+  <span class="k">rescue</span> <span class="no">ActiveRecord</span><span class="o">::</span><span class="no">RecordNotUnique</span>
+    <span class="kp">false</span>
+  <span class="k">end</span>
+
+  <span class="k">def</span> <span class="nf">handle</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
     <span class="n">customer</span> <span class="o">=</span> <span class="no">Customer</span><span class="p">.</span><span class="nf">find_by</span><span class="p">(</span><span class="ss">email: </span><span class="n">event</span><span class="p">.</span><span class="nf">recipient</span><span class="p">)</span>
     <span class="k">return</span> <span class="k">unless</span> <span class="n">customer</span>
 
@@ -308,7 +326,8 @@
     <span class="n">customer</span><span class="p">.</span><span class="nf">update!</span><span class="p">(</span><span class="ss">newsletter: </span><span class="kp">false</span><span class="p">)</span> <span class="k">if</span> <span class="n">event</span><span class="p">.</span><span class="nf">complaint?</span> <span class="o">||</span> <span class="n">event</span><span class="p">.</span><span class="nf">unsubscribed?</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
-        <p>A hard bounce means the address does not work: stop writing to it and ask the customer for another one the next time they sign in. A soft bounce, a full mailbox or a server down, usually clears by itself. A complaint means the recipient marked your email as spam: stop the marketing emails, or mailbox providers will start filing the next ones as spam too. Besides <code>hard_bounce?</code> and <code>complaint?</code>, an event answers <code>sent?</code>, <code>delivered?</code>, <code>soft_bounce?</code>, <code>unsubscribed?</code>, <code>opened?</code>, <code>clicked?</code> and <code>inbound?</code>; <code>swg_uid</code>, <code>recipient</code> and <code>occurred_at</code> come parsed, and <code>sweego_event["campaign_tags"]</code> reads any other field of <a href="https://learn.sweego.io/docs/webhooks/payload">Sweego's payload</a>.</p>
+        <p>A hard bounce means the address does not work: stop writing to it and ask the customer for another one the next time they sign in. A soft bounce, a full mailbox or a server down, usually clears by itself. A complaint means the recipient marked your email as spam: stop the marketing emails, or mailbox providers will start filing the next ones as spam too. Besides <code>hard_bounce?</code> and <code>complaint?</code>, an event answers <code>sent?</code>, <code>delivered?</code>, <code>soft_bounce?</code>, <code>unsubscribed?</code>, <code>unsubscribe_link_clicked?</code>, <code>opened?</code>, <code>clicked?</code> and <code>inbound?</code>; <code>swg_uid</code>, <code>recipient</code> and <code>occurred_at</code> come parsed, and <code>sweego_event["campaign_tags"]</code> reads any other field of <a href="https://learn.sweego.io/docs/webhooks/payload">Sweego's payload</a>.</p>
+        <p><code>unsubscribed?</code> is an unsubscribe through the <code>List-Unsubscribe</code> header. <code>unsubscribe_link_clicked?</code> is a click on an unsubscribe link of the email, which a mailbox's link scanner can make on its own (<code>sweego_event["click"]["proxy"]</code> tells): don't turn off a newsletter on that alone.</p>
       </div>
     </section>
 
@@ -327,9 +346,9 @@
 <span class="k">end</span></code></pre>
         <p>To test the request itself, give the test <code>:sweego</code> and a key of its own, <code>OrdersMailer.sweego_settings = {api_key: "test"}</code>, then stub <code>https://api.sweego.io/send</code> with <a href="https://github.com/bblimke/webmock">WebMock</a>. Without a key, the gem raises <code>ArgumentError</code> before any request. Never let a test reach the live API.</p>
         <h3>Webhook controllers</h3>
-        <p>Give the test environment a secret of its own, then sign each request with <code>Sweego::Webhook.signature</code>, which returns the signature Sweego would send for that id, timestamp and body.</p>
+        <p>Give the test environment a secret of its own, then sign each request with <code>Sweego::Webhook.signature</code>, which returns the signature Sweego would send for that id, timestamp and body. <code>perform_enqueued_jobs</code> runs the jobs the requests queued, where the deduplication happens. The forged request carries a fresh timestamp, so it fails on its signature and not on its age.</p>
 <pre><code class="language-ruby"><span class="c1"># config/environments/test.rb</span>
-<span class="n">config</span><span class="p">.</span><span class="nf">sweego</span><span class="p">.</span><span class="nf">webhook_secrets</span> <span class="o">=</span> <span class="p">[[</span><span class="s2">"test secret"</span><span class="p">].</span><span class="nf">pack</span><span class="p">(</span><span class="s2">"m0"</span><span class="p">)]</span> <span class="c1"># base64, as Sweego gives secrets</span></code></pre>
+<span class="n">config</span><span class="p">.</span><span class="nf">sweego</span><span class="p">.</span><span class="nf">webhook_secrets</span> <span class="o">=</span> <span class="p">[[</span><span class="s2">"a webhook secret, as long as Sweego's own ones"</span><span class="p">].</span><span class="nf">pack</span><span class="p">(</span><span class="s2">"m0"</span><span class="p">)]</span> <span class="c1"># base64, as Sweego gives</span></code></pre>
 <pre><code class="language-ruby"><span class="k">class</span> <span class="nc">SweegoEventsControllerTest</span> <span class="o">&lt;</span> <span class="no">ActionDispatch</span><span class="o">::</span><span class="no">IntegrationTest</span>
   <span class="nb">test</span> <span class="s2">"records a hard bounce once"</span> <span class="k">do</span>
     <span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
@@ -340,13 +359,17 @@
     <span class="p">}</span>
 
     <span class="n">assert_difference</span> <span class="o">-&gt;</span> <span class="p">{</span> <span class="no">ProcessedSweegoEvent</span><span class="p">.</span><span class="nf">count</span> <span class="p">},</span> <span class="mi">1</span> <span class="k">do</span>
-      <span class="mi">2</span><span class="p">.</span><span class="nf">times</span> <span class="p">{</span> <span class="n">post_sweego_event</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span> <span class="p">}</span>
+      <span class="n">perform_enqueued_jobs</span> <span class="p">{</span> <span class="mi">2</span><span class="p">.</span><span class="nf">times</span> <span class="p">{</span> <span class="n">post_sweego_event</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span> <span class="p">}</span> <span class="p">}</span>
     <span class="k">end</span>
     <span class="n">assert_response</span> <span class="ss">:ok</span>
   <span class="k">end</span>
 
   <span class="nb">test</span> <span class="s2">"refuses a forged event"</span> <span class="k">do</span>
-    <span class="n">post</span> <span class="s2">"/sweego/events"</span><span class="p">,</span> <span class="ss">params: </span><span class="s2">"{}"</span><span class="p">,</span> <span class="ss">headers: </span><span class="p">{</span><span class="s2">"webhook-signature"</span> <span class="o">=&gt;</span> <span class="s2">"forged"</span><span class="p">}</span>
+    <span class="n">post</span> <span class="s2">"/sweego/events"</span><span class="p">,</span> <span class="ss">params: </span><span class="s2">"{}"</span><span class="p">,</span> <span class="ss">headers: </span><span class="p">{</span>
+      <span class="s2">"webhook-id"</span> <span class="o">=&gt;</span> <span class="s2">"msg_test"</span><span class="p">,</span>
+      <span class="s2">"webhook-timestamp"</span> <span class="o">=&gt;</span> <span class="no">Time</span><span class="p">.</span><span class="nf">now</span><span class="p">.</span><span class="nf">to_i</span><span class="p">.</span><span class="nf">to_s</span><span class="p">,</span>
+      <span class="s2">"webhook-signature"</span> <span class="o">=&gt;</span> <span class="s2">"forged"</span>
+    <span class="p">}</span>
 
     <span class="n">assert_response</span> <span class="ss">:unauthorized</span>
   <span class="k">end</span>
@@ -374,19 +397,40 @@
     <section id="migrating" aria-labelledby="migrating-title">
       <h2 id="migrating-title">Moving from Sweego SMTP</h2>
       <div class="prose">
-        <p>An app already sending through Sweego's SMTP keeps its account, its domains and its sender reputation: only the road the email takes to Sweego changes. Done in this order, the switch needs no downtime and can be undone with one setting.</p>
+        <p>An app already sending through Sweego's SMTP keeps its account, its domains and its sender reputation: only the road the email takes to Sweego changes. Done in this order, the switch needs no downtime, development and test keep their own delivery method throughout, and once all the mailers have moved, one setting takes them back.</p>
         <ol class="steps">
           <li><strong>Create an API key</strong> in Sweego (<a href="#before">Before you start</a>), and keep the SMTP access: both work side by side.</li>
           <li><strong>Add the gem and the key</strong>: the key to production's credentials (<a href="#credentials">Credentials</a>), and the <code>sweego_settings</code> line to <code>config/environments/production.rb</code> (<a href="#configuration">Configuration</a>), without changing its delivery method. Nothing sends through the API yet, but every mailer can now.</li>
-          <li><strong>Add options next to Sweego headers.</strong> Over SMTP, a mailer sets <code>X-Campaign-Id</code>, <code>X-Campaign-Tags</code>, <code>X-Campaign-Type</code> or <code>x-swg-dry-run</code> as headers. Through the API, the gem sends those as custom headers, counted against the 5 allowed, and Sweego's documentation does not say it reads them as campaign settings there. SMTP, for its part, ignores <code>sweego_options</code>. So give each such mailer the matching <code>sweego_options</code> and keep its headers until the clean-up, as long as that stays within 5 <code>X-</code> headers: whichever way it sends, a mailer keeps its tags and, on staging, its dry run, rollback included.</li>
-          <li><strong>Find the mailers that must stay on SMTP</strong>: those that set <code>Message-ID</code>, <code>In-Reply-To</code> or <code>References</code> to thread replies, or more than 5 <code>X-</code> headers. Give them <code>self.delivery_method = :smtp</code>, so the next step leaves them alone.</li>
-          <li><strong>Switch one mailer</strong>, a frequent one with little at stake, with <code>self.delivery_method = :sweego</code>. Deploy, then watch Sweego's logs and your error tracker for a day.</li>
+          <li><strong>Add options next to Sweego headers.</strong> Over SMTP, a mailer sets Sweego's settings as headers. Through the API, the gem forwards only the <code>X-</code> headers, without their prefix and 5 at most, and <code>List-Unsubscribe</code> and <code>List-Unsubscribe-Post</code>; it drops every other header. Sweego's documentation does not say the API reads those <code>X-</code> headers as settings, and SMTP, for its part, ignores <code>sweego_options</code>. So give each such mailer the matching option, and keep its headers until the clean-up, as long as that stays within 5 <code>X-</code> headers:
+            <div class="table-scroll">
+            <table class="options">
+              <thead><tr><th>SMTP header</th><th>Option</th></tr></thead>
+              <tbody>
+                <tr><td><code>X-Campaign-Id</code>, <code>X-Campaign-Tags</code>, <code>X-Campaign-Type</code></td><td><code>campaign_id</code>, <code>campaign_tags</code>, <code>campaign_type</code></td></tr>
+                <tr><td><code>x-swg-dry-run</code></td><td><code>dry_run: true</code></td></tr>
+                <tr><td><code>x-swg-dis-t-o</code></td><td><code>track_opens: false</code></td></tr>
+                <tr><td><code>Expires</code></td><td><code>expires:</code></td></tr>
+              </tbody>
+            </table>
+            </div>
+            Whichever way it sends, a mailer then keeps its settings, rollback included. Two exceptions raise <code>Sweego::InvalidMessageError</code> through the API: a <code>List-Unsubscribe</code> header next to the <code>list_unsubscribe</code> option, so keep the header alone until the clean-up, since the API forwards it; and the same <code>X-</code> header set twice with different values.</li>
+          <li><strong>Find the mailers that must stay on SMTP</strong>: those that set <code>Message-ID</code>, <code>In-Reply-To</code> or <code>References</code> to thread replies, or more than 5 <code>X-</code> headers, and those the API refuses: an email without a To recipient (Cc or Bcc alone), with more than one From or Reply-To address, or with a calendar invitation from <code>format.ics</code>. Pin them in production only, so that development and test keep their delivery method:
+<pre><code class="language-ruby"><span class="k">class</span> <span class="nc">SupportRepliesMailer</span> <span class="o">&lt;</span> <span class="no">ApplicationMailer</span>
+  <span class="nb">self</span><span class="p">.</span><span class="nf">delivery_method</span> <span class="o">=</span> <span class="ss">:smtp</span> <span class="k">if</span> <span class="no">Rails</span><span class="p">.</span><span class="nf">env</span><span class="p">.</span><span class="nf">production?</span>
+<span class="k">end</span></code></pre>
+          </li>
+          <li><strong>Add the retries</strong> (<a href="#retries">Retries</a>) before any mailer sends through the API. Over SMTP they change nothing, and retry rules written for SMTP, such as <code>retry_on Net::ReadTimeout</code>, stop matching once the gem wraps network errors in <code>Sweego::ConnectionError</code>.</li>
+          <li><strong>Switch one mailer</strong>, a frequent one with little at stake, in production only:
+<pre><code class="language-ruby"><span class="k">class</span> <span class="nc">OrdersMailer</span> <span class="o">&lt;</span> <span class="no">ApplicationMailer</span>
+  <span class="nb">self</span><span class="p">.</span><span class="nf">delivery_method</span> <span class="o">=</span> <span class="ss">:sweego</span> <span class="k">if</span> <span class="no">Rails</span><span class="p">.</span><span class="nf">env</span><span class="p">.</span><span class="nf">production?</span>
+<span class="k">end</span></code></pre>
+            Deploy, then watch Sweego's logs and your error tracker for a day. Removing the line and deploying takes it back to SMTP.</li>
           <li><strong>Switch the others behind a setting</strong>, which an environment variable flips back without a code change:
 <pre><code class="language-ruby"><span class="c1"># config/environments/production.rb</span>
 <span class="n">config</span><span class="p">.</span><span class="nf">action_mailer</span><span class="p">.</span><span class="nf">delivery_method</span> <span class="o">=</span> <span class="no">ENV</span><span class="p">.</span><span class="nf">fetch</span><span class="p">(</span><span class="s2">"MAILER_DELIVERY_METHOD"</span><span class="p">,</span> <span class="s2">"smtp"</span><span class="p">).</span><span class="nf">to_sym</span></code></pre>
-            Deploy: nothing changes yet. Then set <code>MAILER_DELIVERY_METHOD=sweego</code> on your servers and restart them one by one. Emails waiting in the queue go out by whichever method is set when their job runs, so none is lost on the way, and removing the variable takes everything back to SMTP.</li>
-          <li><strong>Add the retries</strong> (<a href="#retries">Retries</a>), and <a href="#webhooks">webhooks</a> if you want them. Per Sweego's documentation, a webhook watches domains, not a way of sending.</li>
-          <li><strong>Clean up</strong> once a week or two has gone by without surprises: remove the setting, the Sweego headers that options now replace and <code>smtp_settings</code>, then disable the SMTP access in Sweego (<em>Home › Email › SMTP</em>), unless a mailer still needs it.</li>
+            Deploy: nothing changes yet. Then set <code>MAILER_DELIVERY_METHOD=sweego</code> on your servers and restart them one by one. Emails waiting in the queue go out by whichever method is set when their job runs, so none is lost on the way. Then remove the line of the previous step: a mailer with its own <code>delivery_method</code> ignores the variable, which is what keeps the mailers of step 4 on SMTP. From there, removing the variable takes everything back to SMTP. Leave <code>smtp_settings</code> as they are until the clean-up: the way back needs them.</li>
+          <li><strong>Add <a href="#webhooks">webhooks</a></strong> if you want them. Per Sweego's documentation, a webhook watches domains, not a way of sending.</li>
+          <li><strong>Clean up</strong> once a week or two has gone by without surprises. Replace the setting with <code>config.action_mailer.delivery_method = :sweego</code>, then remove the variable from your servers: without that line, Rails would fall back to its default, SMTP to <code>localhost:25</code>. Remove the Sweego headers that options now replace. Keep <code>smtp_settings</code> and the SMTP access while a mailer of step 4 still sends through SMTP; otherwise remove them, and disable the SMTP access in Sweego (<em>Home › Email › SMTP</em>).</li>
         </ol>
       </div>
     </section>
