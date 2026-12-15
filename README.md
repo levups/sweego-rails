@@ -124,11 +124,10 @@ same transaction as its work ([the guide](https://levups.github.io/sweego-rails/
 
 ```sh
 bundle install
-bundle exec rake test                                            # latest Rails
-BUNDLE_GEMFILE=gemfiles/rails_8_0.gemfile bundle exec rake test  # Rails 8.0
+bundle exec rake test
 bundle exec rubocop
-bundle exec rake docs:highlight                                  # after editing a code block in docs/
-bundle exec rake docs:llms                                       # after editing the README or docs/
+bundle exec rake docs:highlight  # after editing a code block in docs/
+bundle exec rake docs:llms       # after editing the README or docs/
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request needs.

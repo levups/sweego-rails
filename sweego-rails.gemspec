@@ -21,8 +21,8 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb", "LICENSE", "README.md", "CHANGELOG.md"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "actionmailer", ">= 8.0"
-  spec.add_dependency "actionpack", ">= 8.0"
-  spec.add_dependency "railties", ">= 8.0"
+  spec.add_dependency "actionmailer", ">= 8.1"
+  spec.add_dependency "actionpack", ">= 8.1"
+  spec.add_dependency "railties", ">= 8.1"
   spec.add_dependency "sweego", "~> 0.1.0"
 end
