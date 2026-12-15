@@ -1,0 +1,16 @@
+# Sweego Rails
+
+> Sends Action Mailer emails through the Sweego API and verifies Sweego's webhooks
+
+Install with `gem "sweego-rails"` in the Gemfile.
+
+## Docs
+
+- [Everything in one file](https://levups.github.io/sweego-rails/llms-full.txt): the README, then every page below but the home page, in Markdown
+- [Sweego Rails: Action Mailer through the Sweego API](https://levups.github.io/sweego-rails/): Sweego Rails sends the emails of a Rails app through the Sweego API instead of SMTP, with campaign tags, templates, dry runs and retries, and verifies the webhooks Sweego posts back.
+- [Sweego Rails Guide](https://levups.github.io/sweego-rails/guide.html): Set up Sweego Rails: the API key and credentials, the delivery method per environment, options, templates, dry runs, retries, verified webhooks, tests, and a zero-downtime move from Sweego SMTP.
+
+## Optional
+
+- [Changelog](https://github.com/levups/sweego-rails/blob/main/CHANGELOG.md): what changed in each version
+- [Source code](https://github.com/levups/sweego-rails)

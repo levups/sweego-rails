@@ -7,7 +7,32 @@ webhooks Sweego posts back. Built on the [sweego](https://github.com/levups/swee
 gem "sweego-rails"
 ```
 
-Not an official Sweego library: it is written and maintained by Level UP Solutions.
+Not an official Sweego library: it is written and maintained by Level UP Solutions. Version 0.1 follows Sweego's
+documentation and has not yet been run against the live API.
+
+The guide, from creating your API key to moving off Sweego SMTP without downtime, is on the website:
+<https://levups.github.io/sweego-rails/>.
+
+## Install with a coding agent
+
+Paste this prompt in Claude Code, Cursor, Codex or another coding agent, from your app's folder:
+
+```text
+Add the sweego-rails gem to this Rails app, so that Action Mailer sends its emails through the Sweego API instead of SMTP.
+
+Read https://levups.github.io/sweego-rails/llms-full.txt first and follow it. Then:
+- Keep the delivery method this app uses today in development and test.
+- Read the Sweego API key from Rails credentials. Never print it, commit it or ask me to paste it here: tell me the command that lets me add it myself.
+- Make the switch in production reversible with one setting, as the guide's "Moving from Sweego SMTP" section shows.
+- Retry Sweego's temporary errors in deliver_later, and report the emails it drops with Rails.error.
+- If the app should know about bounces and complaints, add the webhook route, a controller including Sweego::Rails::WebhookVerification, and a test that posts a signed event.
+- Run the tests and the linters. Do not send real emails and do not touch production.
+
+When you are done, list what I still have to do in Sweego's dashboard.
+```
+
+Coding agents can start from <https://levups.github.io/sweego-rails/llms.txt>, or read this README and the guide as one
+Markdown file: <https://levups.github.io/sweego-rails/llms-full.txt>.
 
 ## Sending
 

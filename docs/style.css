@@ -1,0 +1,129 @@
+:root {
+  --ground: #eceff3;
+  --surface: #f6f7f9;
+  --ink: #1a1e27;
+  --muted: #5d6573;
+  --accent: #820b4b;
+  --rail: #c3c9d3;
+  --flagged: #b3261e;
+  --clean: #1e6b3a;
+  --measure: 44rem;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 1.0625rem/1.6 "Inter Tight", system-ui, sans-serif; }
+code, pre { font-family: "Fira Code", ui-monospace, monospace; font-size: 0.9em; font-variant-ligatures: none; }
+p code, li code, td code { background: var(--surface); padding: 0.05em 0.3em; border-radius: 3px; }
+a { color: var(--accent); text-underline-offset: 0.2em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+pre { margin: 0; padding: 0.9rem 1rem; background: var(--surface); border-radius: 4px; overflow-x: auto; line-height: 1.55; }
+/* Rouge tokens (script/highlight_docs.rb): the accent's OKLCH hue turned 120°, 240° and 180°, each at least 4.5:1 on --surface. */
+pre code { --token-string: #697301; --token-constant: #0474a3; --token-number: #077b67; }
+pre .k, pre .kd, pre .kn, pre .kp, pre .kr, pre .kv, pre .nt, pre .nd, pre .cp, pre .gp { color: var(--accent); }
+pre .s, pre .s1, pre .s2, pre .sb, pre .sc, pre .sd, pre .se, pre .sh, pre .si, pre .sx, pre .sr, pre .dl { color: var(--token-string); }
+pre .c, pre .c1, pre .cm, pre .cs, pre .ch { color: var(--muted); }
+pre .kc, pre .no, pre .nc, pre .nn, pre .ss, pre .vi, pre .na, pre .nv { color: var(--token-constant); }
+pre .m, pre .mi, pre .mf, pre .mh, pre .mo, pre .mb, pre .il { color: var(--token-number); }
+pre .gi { color: var(--clean); }
+pre .gd { color: var(--flagged); }
+
+.page { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+
+.hero { display: grid; grid-template-columns: 1fr; gap: 1.5rem 3rem; align-items: start; border-bottom: 1px solid var(--rail); padding-bottom: 2.5rem; }
+@media (min-width: 52rem) { .hero { grid-template-columns: 1fr 1fr; } .hero .wordmark { grid-column: 1 / -1; } }
+/* The name is the brief: one line across the page, the tagline and the install block side by side below it. Big Shoulders sets "Sweego Rails" within 4.6 em, so 14.5rem holds it on one line of the 70rem page; on a narrower screen it breaks between the two words, and 24vw keeps "Sweego" inside a phone. The bottom margin clears the descenders. */
+.wordmark { font: 800 clamp(4.5rem, 24vw, 14.5rem)/0.8 "Big Shoulders Display", sans-serif; letter-spacing: -0.02em; margin: 0 0 0.12em; color: var(--accent); }
+.byline { font-size: clamp(1.4rem, 2.6vw, 2rem); line-height: 1.2; font-weight: 600; margin: 0; }
+.byline span { display: block; }
+.byline-sub { color: var(--muted); font-weight: 400; }
+.summary { color: var(--muted); margin: 0 0 1.5rem; max-width: 40ch; }
+.install { display: inline-block; font-size: 1rem; padding: 0.55rem 0.9rem; border: 1.5px solid var(--ink); border-radius: 3px; }
+.links { margin: 1rem 0 0; display: flex; gap: 1.25rem; flex-wrap: wrap; }
+
+section { margin-top: 4rem; }
+h2 { font: 800 clamp(2.2rem, 5vw, 3rem)/1 "Big Shoulders Display", sans-serif; margin: 0 0 1rem; }
+h3 { font-size: 1.05rem; margin: 0 0 0.75rem; }
+/* Text keeps the reading measure; code gets the room of a 100-character line before it scrolls. */
+.prose { max-width: 60rem; }
+.prose > p, .prose > ul, .prose > ol, .prose > h3 { max-width: var(--measure); }
+.prose p { margin: 0 0 1rem; }
+.note { color: var(--muted); max-width: var(--measure); margin: 0 0 2rem; }
+
+table { border-collapse: collapse; margin-top: 0.5rem; width: 100%; }
+th, td { text-align: left; padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--rail); }
+
+.steps { padding-left: 1.25rem; max-width: var(--measure); }
+.steps li { margin-bottom: 0.75rem; }
+/* A step's code may run past the text's measure, never past the screen. */
+.steps pre { width: min(56rem, calc(100vw - 3.5rem)); }
+
+footer { margin-top: 5rem; padding-top: 1.5rem; border-top: 1px solid var(--rail); color: var(--muted); font-size: 0.9375rem; display: flex; gap: 0.5rem 1.5rem; flex-wrap: wrap; align-items: baseline; }
+footer p { margin: 0; }
+footer ul { display: flex; gap: 0.25rem 1rem; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+footer a[aria-current="page"] { font-weight: 600; }
+
+/* Grid tracks default to their content's width: long code would push the page wider than a phone. */
+.hero > * { min-width: 0; }
+p code, li code { overflow-wrap: anywhere; }
+
+/* Navigation shared by every page. */
+.site-nav { display: flex; align-items: baseline; gap: 0.25rem 1.25rem; flex-wrap: wrap; padding-bottom: 1rem; margin-bottom: 2rem; border-bottom: 1px solid var(--rail); }
+.site-nav .brand { font: 800 1.9rem/1 "Big Shoulders Display", sans-serif; color: var(--accent); text-decoration: none; margin-right: auto; }
+.site-nav a { color: var(--ink); text-decoration: none; }
+.site-nav a:hover { color: var(--accent); }
+.site-nav a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.home .site-nav { border-bottom: 0; margin-bottom: 0; }
+.home .site-nav .brand { visibility: hidden; }
+
+.page-title { font: 800 clamp(3.2rem, 9vw, 5.5rem)/0.9 "Big Shoulders Display", sans-serif; margin: 0 0 1rem; }
+.lede { font-size: 1.25rem; color: var(--muted); max-width: var(--measure); margin: 0 0 1rem; }
+.toc { display: flex; gap: 0.25rem 1rem; flex-wrap: wrap; margin: 0 0 1rem; padding: 0; list-style: none; font-size: 0.9375rem; }
+
+.cards { display: grid; gap: 1.5rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.card h3 { font-size: 1.15rem; margin-bottom: 0.4rem; }
+.card p { margin: 0 0 0.5rem; color: var(--muted); }
+
+.split { display: grid; gap: 1rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); max-width: 60rem; }
+.split > * { min-width: 0; }
+.code-label { margin: 0 0 0.3rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.prose pre, .split pre { margin: 0 0 1rem; }
+.prose h3 { margin-top: 2rem; }
+.prose ul { padding-left: 1.25rem; }
+
+.options { max-width: 60rem; }
+.options td:first-child { white-space: nowrap; padding-right: 1.5rem; vertical-align: top; }
+.options td { vertical-align: top; }
+.options th { font-size: 0.875rem; color: var(--muted); font-weight: 600; }
+
+/* On a phone, names stay whole and a wide table scrolls sideways rather than break them letter by letter. */
+.table-scroll { overflow-x: auto; }
+@media (max-width: 40rem) { .options td:first-child { padding-right: 0.75rem; } .options td code { overflow-wrap: normal; } .options td { min-width: 9rem; } }
+.options + .prose { margin-top: 2rem; }
+
+/* Skip link, shown on focus. */
+.skip-link { position: absolute; left: 1rem; top: -3rem; background: var(--ink); color: var(--ground); padding: 0.5rem 0.9rem; border-radius: 3px; }
+.skip-link:focus { top: 1rem; }
+
+/* Pages of reference tables and side-by-side cases. */
+.prose ol { padding-left: 1.25rem; }
+.prose li { margin-bottom: 0.4rem; }
+td code, th code { background: var(--surface); padding: 0.05em 0.3em; border-radius: 3px; overflow-wrap: anywhere; }
+table { margin-bottom: 1.5rem; }
+th, td { vertical-align: top; }
+th { font-size: 0.875rem; color: var(--muted); font-weight: 600; }
+tbody th { font-size: inherit; color: var(--ink); font-weight: 400; }
+caption { caption-side: top; text-align: left; padding-bottom: 0.4rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+
+/* The prompt for a coding agent: framed in the accent so it is found at a glance, wrapped rather than scrolled. */
+.agent { max-width: var(--measure); border: 1.5px solid var(--accent); border-radius: 4px; background: var(--surface); padding: 1.25rem 1.25rem 0.25rem; }
+.agent h2, .agent h3 { margin-top: 0; }
+.agent p { margin: 0 0 1rem; }
+@media (max-width: 40rem) { .agent { padding: 1rem 0.75rem 0.25rem; } .agent pre { padding: 0.75rem; } }
+.agent pre { background: var(--ground); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 0.75rem; }
+.agent-actions { display: flex; gap: 0.5rem 1.25rem; flex-wrap: wrap; align-items: baseline; margin: 0 0 1rem; }
+.copy { font: 600 0.9375rem/1 "Inter Tight", system-ui, sans-serif; color: var(--ground); background: var(--accent); border: 0; border-radius: 3px; padding: 0.55rem 0.9rem; cursor: pointer; }
+.copy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* An honest word under the hero. */
+.caveat { color: var(--muted); font-size: 0.9375rem; max-width: 40ch; margin: 1rem 0 0; }
