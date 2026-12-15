@@ -76,7 +76,7 @@ wrong key or a restricted account fail until you fix it:
 
 ```ruby
 # config/initializers/sweego.rb
-Rails.application.config.to_prepare do
+Rails.application.config.after_initialize do
   ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
   ActionMailer::MailDeliveryJob.discard_on(
     Sweego::InvalidRequestError,
@@ -332,7 +332,7 @@ Through the API, the interceptor merges the dry run into the options the action 
 
 ```ruby
 # config/initializers/sweego.rb
-Rails.application.config.to_prepare do
+Rails.application.config.after_initialize do
   ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
   ActionMailer::MailDeliveryJob.discard_on(
     Sweego::InvalidRequestError,
@@ -431,7 +431,7 @@ Per Sweego's documentation, webhooks are in your personal settings: _Add new web
 config.sweego.webhook_secrets = Rails.application.credentials.sweego_webhook_secrets
 ```
 
-Not in `config/application.rb`: credentials read there load before `production.rb` sets `require_master_key`, so a missing master key would go unnoticed. The test environment sets its own secret ([Testing](https://levups.github.io/sweego-rails/guide.html#testing)).
+Not in `config/application.rb`: credentials read there load before the environment files, too early for `require_master_key`. Put `config.require_master_key = true` at the top of `production.rb`, above the Sweego lines: Rails does not set it, and without it a deploy missing its master key boots with every credential empty, so every webhook fails. The test environment sets its own secret ([Testing](https://levups.github.io/sweego-rails/guide.html#testing)).
 
 Several webhooks posting to the same URL, one per domain for instance, each add their secret to the list. To replace a secret, add the new one to the list before removing the old one: the app accepts both in the meantime. When the secrets depend on the request, a tenant for example, override `sweego_webhook_secrets` in the controller and return that tenant's list.
 
@@ -501,7 +501,7 @@ class OrdersMailerTest < ActionMailer::TestCase
 end
 ```
 
-To test the request itself, give the mailer `:sweego` and a key of its own for the test, stub `https://api.sweego.io/send` with [WebMock](https://github.com/bblimke/webmock) (`require "webmock/minitest"` in `test_helper.rb`), and put both settings back afterwards, so that the tests after it keep `:test`. Without a key, the gem raises `ArgumentError` before any request. Never let a test reach the live API.
+To test the request itself, give the mailer `:sweego` and a key of its own for the test, stub `https://api.sweego.io/send` with [WebMock](https://github.com/bblimke/webmock) (`gem "webmock"` in the test group, then in `test_helper.rb` `require "webmock/minitest"` and `WebMock.disable_net_connect!(allow_localhost: true)`, so system tests still reach the app's own server), and put both settings back afterwards, so that the tests after it keep `:test`. Without a key, the gem raises `ArgumentError` before any request. Never let a test reach the live API.
 
 ```ruby
 class OrdersMailerSweegoTest < ActionMailer::TestCase
