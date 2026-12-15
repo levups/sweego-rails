@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require_relative "lib/sweego/rails/version"
+require_relative "lib/sweego_rails/version"
 
 Gem::Specification.new do |spec|
   spec.name = "sweego-rails"
-  spec.version = Sweego::Rails::VERSION
+  spec.version = SweegoRails::VERSION
   spec.authors = ["Level UP Solutions"]
   spec.summary = "Sends Action Mailer emails through the Sweego API and verifies Sweego's webhooks"
   spec.description = "Adds a :sweego delivery method to Action Mailer, which sends through the Sweego API " \

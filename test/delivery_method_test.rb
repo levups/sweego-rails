@@ -38,6 +38,17 @@ class DeliveryMethodTest < Minitest::Test
     assert_equal "transac", payload["campaign-type"]
   end
 
+  def test_a_misspelled_option_fails_in_the_mailer_not_at_delivery
+    mailer = Class.new(ActionMailer::Base) do
+      def misspelled
+        sweego_options tag: "welcome"
+        mail(from: "alice@example.com", to: "bob@example.com", subject: "Hi", body: "Hi")
+      end
+    end
+
+    assert_raises(ArgumentError) { mailer.misspelled.message }
+  end
+
   def test_a_template_sends_its_id_and_variables_without_a_body
     stub_send
 

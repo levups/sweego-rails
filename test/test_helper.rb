@@ -7,6 +7,7 @@ require "action_controller/railtie"
 require "action_mailer/railtie"
 require "active_job/railtie"
 require "sweego-rails"
+require "action_dispatch/testing/integration"
 
 class TestApp < Rails::Application
   config.load_defaults Rails::VERSION::STRING.to_f
@@ -17,7 +18,7 @@ class TestApp < Rails::Application
   config.hosts.clear
   config.action_mailer.delivery_method = :sweego
   config.action_mailer.sweego_settings = {api_key: "key"}
-  config.sweego.webhook_secrets = [Base64.strict_encode64("webhook secret")]
+  config.sweego.webhook_secrets = [["webhook secret"].pack("m0")]
 end
 TestApp.initialize!
 TestApp.routes.draw { post "/sweego/events", to: "sweego_events#create" }
