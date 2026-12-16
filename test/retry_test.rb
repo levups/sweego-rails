@@ -19,11 +19,6 @@ RetriedMailer.delivery_job = RetryingDeliveryJob
 class RetryTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
-  # The app runs :async; TestHelper swaps this adapter in for each test only.
-  def queue_adapter_for_test
-    ActiveJob::QueueAdapters::TestAdapter.new
-  end
-
   def test_a_server_error_is_retried_until_the_send_succeeds
     stub_request(:post, SEND_URL).to_return({status: 502, body: "Bad Gateway"}, {body: '{"transaction_id":"t-1"}'})
 

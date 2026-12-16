@@ -16,6 +16,7 @@ class TestApp < Rails::Application
   config.logger = Logger.new(nil)
   config.secret_key_base = "test"
   config.hosts.clear
+  config.active_job.queue_adapter = :test
   config.action_mailer.delivery_method = :sweego
   config.action_mailer.sweego_settings = {api_key: "key"}
   config.sweego.webhook_secrets = [["a webhook secret, as long as Sweego's own ones"].pack("m0")]
@@ -31,7 +32,7 @@ class Minitest::Test
 
   def stub_send
     body = JSON.generate(transaction_id: "t-1", swg_uids: {"bob@example.com" => "02-1"})
-    stub_request(:post, SEND_URL).to_return(body:, headers: {"Content-Type" => "application/json"})
+    stub_request(:post, SEND_URL).to_return(body:)
   end
 
   def sent_payload

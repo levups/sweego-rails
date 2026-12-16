@@ -519,8 +519,6 @@ class OrdersMailerSweegoTest < ActionMailer::TestCase
 
   test "sends the campaign tags to Sweego" do
     stub_request(:post, "https://api.sweego.io/send").to_return(
-      status: 200,
-      headers: {"Content-Type" => "application/json"},
       body: JSON.generate(transaction_id: "t-1", swg_uids: {"alice@example.com" => "02-1"})
     )
 
