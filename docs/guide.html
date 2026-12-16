@@ -367,8 +367,6 @@ bin/rails db:migrate</code></pre>
 
   <span class="nb">test</span> <span class="s2">"sends the campaign tags to Sweego"</span> <span class="k">do</span>
     <span class="n">stub_request</span><span class="p">(</span><span class="ss">:post</span><span class="p">,</span> <span class="s2">"https://api.sweego.io/send"</span><span class="p">).</span><span class="nf">to_return</span><span class="p">(</span>
-      <span class="ss">status: </span><span class="mi">200</span><span class="p">,</span>
-      <span class="ss">headers: </span><span class="p">{</span><span class="s2">"Content-Type"</span> <span class="o">=&gt;</span> <span class="s2">"application/json"</span><span class="p">},</span>
       <span class="ss">body: </span><span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">(</span><span class="ss">transaction_id: </span><span class="s2">"t-1"</span><span class="p">,</span> <span class="ss">swg_uids: </span><span class="p">{</span><span class="s2">"alice@example.com"</span> <span class="o">=&gt;</span> <span class="s2">"02-1"</span><span class="p">})</span>
     <span class="p">)</span>
 

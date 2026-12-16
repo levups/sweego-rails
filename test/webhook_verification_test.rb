@@ -22,8 +22,13 @@ class WebhookVerificationTest < ActionDispatch::IntegrationTest
   BODY = '{"event_type":"delivered","swg_uid":"02-1"}'
 
   def post_webhook(body: BODY, timestamp: Time.now.to_i, signature: sign(body, timestamp), path: "/sweego/events")
-    headers = {"webhook-id" => "msg_1", "webhook-timestamp" => timestamp.to_s, "webhook-signature" => signature}
-    post path, params: body, headers: headers.merge("Content-Type" => "application/json")
+    headers = {
+      "Content-Type" => "application/json",
+      "webhook-id" => "msg_1",
+      "webhook-timestamp" => timestamp.to_s,
+      "webhook-signature" => signature
+    }
+    post path, params: body, headers:
   end
 
   def sign(body, timestamp)
