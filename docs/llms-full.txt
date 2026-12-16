@@ -248,7 +248,7 @@ An option the gem does not know raises `ArgumentError`, with the list of valid o
 
 Per Sweego's documentation, the API takes 5 custom headers at most and adds `X-` to each name itself. The gem sends your `X-` headers without their prefix, `List-Unsubscribe` and `List-Unsubscribe-Post` as they are, and drops every other header. Since every header gets the prefix, `Message-ID`, `In-Reply-To` and `References` cannot be set through the API: a mailer that threads replies stays on SMTP ([Moving from Sweego SMTP](https://levups.github.io/sweego-rails/guide.html#migrating) shows how).
 
-What Sweego cannot send raises `Sweego::InvalidMessageError` before anything is sent: an email without a To recipient (Cc or Bcc alone), with more than one From or Reply-To address, or with a part that is neither text, HTML nor an attachment, such as a calendar invitation from `format.ics`; a sixth `X-` header, or the same one twice with different values; `List-Unsubscribe` set both as a header and with `sweego_options`.
+What Sweego cannot send raises `Sweego::InvalidMessageError` before anything is sent, rather than going out wrong: an email without a To recipient (Cc or Bcc alone), with more than one From or Reply-To address, or with a part that is neither text, HTML nor an attachment, such as a calendar invitation from `format.ics`; a line break in the subject, a name or a header value; a sixth `X-` header, or the same one twice with different values; a Sweego SMTP header such as `X-Campaign-Id` without its option; `List-Unsubscribe` set both as a header and with `sweego_options`. The full list is in [the sweego gem's guide](https://levups.github.io/sweego-ruby/).
 
 #### What Sweego answers
 
@@ -591,7 +591,7 @@ An app already sending through Sweego's SMTP keeps its account, its domains and 
 
 1. **Create an API key** in Sweego ([Before you start](https://levups.github.io/sweego-rails/guide.html#before)), and keep the SMTP access: both work side by side.
 2. **Add the gem and the key**: the key to production's credentials ([Credentials](https://levups.github.io/sweego-rails/guide.html#credentials)), and the `sweego_settings` line to `config/environments/production.rb` ([Configuration](https://levups.github.io/sweego-rails/guide.html#configuration)), without changing its delivery method. Nothing sends through the API yet, but every mailer can now.
-3. **Add options next to Sweego headers.** Over SMTP, a mailer sets Sweego's settings as headers. Through the API, the gem forwards only the `X-` headers, without their prefix and 5 at most, and `List-Unsubscribe` and `List-Unsubscribe-Post`; it drops every other header. Sweego's documentation does not say the API reads those `X-` headers as settings, and SMTP, for its part, ignores `sweego_options`. So give each such mailer the matching option, and keep its headers until the clean-up, as long as that stays within 5 `X-` headers:
+3. **Add options next to Sweego headers.** Over SMTP, a mailer sets Sweego's settings as headers, which the API ignores, and SMTP, for its part, ignores `sweego_options`. Through the API, the gem leaves such a header out when the matching option is set, and raises `Sweego::InvalidMessageError` when it is not, rather than losing the setting. So give each such mailer the matching option first, and keep its headers until the clean-up:
 
    | SMTP header | Option |
    | --- | --- |
@@ -600,7 +600,7 @@ An app already sending through Sweego's SMTP keeps its account, its domains and 
    | `x-swg-dis-t-o` | `track_opens: false` |
    | `Expires` | `expires:` |
 
-   Whichever way it sends, a mailer then keeps its settings, rollback included. A dry run needs neither in the mailer: the interceptor of [Dry runs](https://levups.github.io/sweego-rails/guide.html#dry-runs) sets the option through the API and the header through SMTP. Two exceptions raise `Sweego::InvalidMessageError` through the API: a `List-Unsubscribe` header next to the `list_unsubscribe` option, so keep the header alone until the clean-up, since the API forwards it; and the same `X-` header set twice with different values.
+   Whichever way it sends, a mailer then keeps its settings, rollback included. A dry run needs neither in the mailer: the interceptor of [Dry runs](https://levups.github.io/sweego-rails/guide.html#dry-runs) sets the option through the API and the header through SMTP. Other `X-` headers go through without their prefix, 5 at most, and `List-Unsubscribe` and `List-Unsubscribe-Post` as they are; every other header is dropped. Two exceptions raise `Sweego::InvalidMessageError` through the API: a `List-Unsubscribe` or `List-Unsubscribe-Post` header next to the `list_unsubscribe` option, so keep the headers alone until the clean-up, since the API forwards them; and the same `X-` header set twice with different values.
 4. **Find the mailers that must stay on SMTP**: those that set `Message-ID`, `In-Reply-To` or `References` to thread replies, or more than 5 `X-` headers, and those the API refuses: an email without a To recipient (Cc or Bcc alone), with more than one From or Reply-To address, or with a calendar invitation from `format.ics`. Pin them in production only, so that development and test keep their delivery method:
 
    ```ruby
