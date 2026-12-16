@@ -8,10 +8,10 @@ class RetriedMailer < ActionMailer::Base
   end
 end
 
-# The README's recipe: retry_on and discard_on take Sweego's error classes and the TransientError module.
+# The README's recipe: retry_on and discard_on take Sweego's TransientError and FinalError modules.
 class RetryingDeliveryJob < ActionMailer::MailDeliveryJob
   retry_on Sweego::TransientError, wait: 0, attempts: 2
-  discard_on Sweego::InvalidRequestError, Sweego::InvalidMessageError, Sweego::UnreadableAnswerError
+  discard_on Sweego::FinalError
 end
 
 RetriedMailer.delivery_job = RetryingDeliveryJob

@@ -78,11 +78,8 @@ wrong key or a restricted account fail until you fix it:
 # config/initializers/sweego.rb
 Rails.application.config.after_initialize do
   ActionMailer::MailDeliveryJob.retry_on(Sweego::TransientError, wait: :polynomially_longer, attempts: 10)
-  ActionMailer::MailDeliveryJob.discard_on(
-    Sweego::InvalidRequestError,
-    Sweego::InvalidMessageError,
-    Sweego::UnreadableAnswerError # Sweego accepted it: a retry would send it twice
-  ) do |job, exception|
+  # A refused request or message, or an accepted send whose answer is unreadable: a retry would send it twice
+  ActionMailer::MailDeliveryJob.discard_on(Sweego::FinalError) do |job, exception|
     Rails.error.report(exception, handled: true)
   end
 end
@@ -122,7 +119,7 @@ events. The action answers 2xx only once the event is queued, so that Sweego sen
 delivers each event at least once: the job deduplicates on the event's `idempotency_key`, under a unique index, in the
 same transaction as its work ([the guide](https://levups.github.io/sweego-rails/guide.html#webhooks) shows it). Override
 `sweego_webhook_secrets` in the controller when the secrets depend on the request. In tests,
-`Sweego::Webhook.signature(id:, timestamp:, body:, secret:)` returns the signature Sweego would send.
+`Sweego::Webhook.signed_headers(body:, secret:)` returns the three headers Sweego would send with a body.
 
 ## Development
 

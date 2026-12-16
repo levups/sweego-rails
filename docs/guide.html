@@ -211,15 +211,12 @@
 <pre><code class="language-ruby"><span class="c1"># config/initializers/sweego.rb</span>
 <span class="no">Rails</span><span class="p">.</span><span class="nf">application</span><span class="p">.</span><span class="nf">config</span><span class="p">.</span><span class="nf">after_initialize</span> <span class="k">do</span>
   <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span><span class="p">.</span><span class="nf">retry_on</span><span class="p">(</span><span class="no">Sweego</span><span class="o">::</span><span class="no">TransientError</span><span class="p">,</span> <span class="ss">wait: :polynomially_longer</span><span class="p">,</span> <span class="ss">attempts: </span><span class="mi">10</span><span class="p">)</span>
-  <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span><span class="p">.</span><span class="nf">discard_on</span><span class="p">(</span>
-    <span class="no">Sweego</span><span class="o">::</span><span class="no">InvalidRequestError</span><span class="p">,</span>
-    <span class="no">Sweego</span><span class="o">::</span><span class="no">InvalidMessageError</span><span class="p">,</span>
-    <span class="no">Sweego</span><span class="o">::</span><span class="no">UnreadableAnswerError</span> <span class="c1"># Sweego accepted it: a retry would send it twice</span>
-  <span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">job</span><span class="p">,</span> <span class="n">exception</span><span class="o">|</span>
+  <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span><span class="p">.</span><span class="nf">discard_on</span><span class="p">(</span><span class="no">Sweego</span><span class="o">::</span><span class="no">FinalError</span><span class="p">)</span> <span class="k">do</span> <span class="o">|</span><span class="n">job</span><span class="p">,</span> <span class="n">exception</span><span class="o">|</span>
     <span class="no">Rails</span><span class="p">.</span><span class="nf">error</span><span class="p">.</span><span class="nf">report</span><span class="p">(</span><span class="n">exception</span><span class="p">,</span> <span class="ss">handled: </span><span class="kp">true</span><span class="p">)</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
         <p><code>Sweego::TransientError</code> covers a network failure or a timeout (<code>ConnectionError</code>), a 5xx (<code>ServerError</code>) and a 429, too many requests (<code>RateLimitError</code>). Ten attempts at polynomially longer intervals spread over about four hours, which outlasts most outages.</p>
+        <p><code>Sweego::FinalError</code> covers what sending again cannot help: a request Sweego refused (<code>InvalidRequestError</code>), a message the gem refused before sending (<code>InvalidMessageError</code>), and a send Sweego accepted but answered unreadably (<code>UnreadableAnswerError</code>).</p>
         <h3>A send that timed out may have gone out</h3>
         <p>When the connection drops after Sweego received the email, the app sees a timeout, yet Sweego may deliver it. Sweego takes no idempotency key on a send, so a retry then delivers it a second time. For an order confirmation, a rare duplicate is better than a missing email, and the recipe above accepts it. For an email that must never arrive twice, give its mailer a job of its own that reports a connection error or a 5xx instead of retrying it, so that someone checks Sweego's logs before sending it again:</p>
 <pre><code class="language-ruby"><span class="k">class</span> <span class="nc">PaymentReceiptDeliveryJob</span> <span class="o">&lt;</span> <span class="no">ActionMailer</span><span class="o">::</span><span class="no">MailDeliveryJob</span>
@@ -308,7 +305,7 @@ bin/rails db:migrate</code></pre>
   <span class="n">retry_on</span> <span class="no">StandardError</span><span class="p">,</span> <span class="ss">wait: :polynomially_longer</span><span class="p">,</span> <span class="ss">attempts: </span><span class="mi">10</span>
 
   <span class="k">def</span> <span class="nf">perform</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
-    <span class="n">event</span> <span class="o">=</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="o">::</span><span class="no">Event</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">(</span><span class="n">payload</span><span class="p">))</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="o">::</span><span class="no">Event</span><span class="p">.</span><span class="nf">from_payload</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
     <span class="no">ProcessedSweegoEvent</span><span class="p">.</span><span class="nf">transaction</span> <span class="k">do</span>
       <span class="n">handle</span><span class="p">(</span><span class="n">event</span><span class="p">)</span> <span class="k">if</span> <span class="n">first_copy?</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
     <span class="k">end</span>
@@ -376,7 +373,7 @@ bin/rails db:migrate</code></pre>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
         <h3>Webhook controllers</h3>
-        <p>Give the test environment a secret of its own, then sign each request with <code>Sweego::Webhook.signature</code>, which returns the signature Sweego would send for that id, timestamp and body. <code>perform_enqueued_jobs</code> runs the jobs the requests queued, where the deduplication happens. The forged request carries a fresh timestamp, so it fails on its signature and not on its age.</p>
+        <p>Give the test environment a secret of its own, then sign each request with <code>Sweego::Webhook.signed_headers</code>, which returns the three headers Sweego would send with that body. <code>perform_enqueued_jobs</code> runs the jobs the requests queued, where the deduplication happens. The forged request is signed with another secret and a fresh timestamp, so it fails on its signature and not on its age.</p>
 <pre><code class="language-ruby"><span class="c1"># config/environments/test.rb</span>
 <span class="n">config</span><span class="p">.</span><span class="nf">sweego</span><span class="p">.</span><span class="nf">webhook_secrets</span> <span class="o">=</span> <span class="p">[[</span><span class="s2">"a webhook secret, as long as Sweego's own ones"</span><span class="p">].</span><span class="nf">pack</span><span class="p">(</span><span class="s2">"m0"</span><span class="p">)]</span> <span class="c1"># base64, as Sweego gives</span></code></pre>
 <pre><code class="language-ruby"><span class="k">class</span> <span class="nc">SweegoEventsControllerTest</span> <span class="o">&lt;</span> <span class="no">ActionDispatch</span><span class="o">::</span><span class="no">IntegrationTest</span>
@@ -395,11 +392,8 @@ bin/rails db:migrate</code></pre>
   <span class="k">end</span>
 
   <span class="nb">test</span> <span class="s2">"refuses a forged event"</span> <span class="k">do</span>
-    <span class="n">post</span> <span class="s2">"/sweego/events"</span><span class="p">,</span> <span class="ss">params: </span><span class="s2">"{}"</span><span class="p">,</span> <span class="ss">headers: </span><span class="p">{</span>
-      <span class="s2">"webhook-id"</span> <span class="o">=&gt;</span> <span class="s2">"msg_test"</span><span class="p">,</span>
-      <span class="s2">"webhook-timestamp"</span> <span class="o">=&gt;</span> <span class="no">Time</span><span class="p">.</span><span class="nf">now</span><span class="p">.</span><span class="nf">to_i</span><span class="p">.</span><span class="nf">to_s</span><span class="p">,</span>
-      <span class="s2">"webhook-signature"</span> <span class="o">=&gt;</span> <span class="s2">"forged"</span>
-    <span class="p">}</span>
+    <span class="n">forged_secret</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"a secret Sweego never gave this app"</span><span class="p">].</span><span class="nf">pack</span><span class="p">(</span><span class="s2">"m0"</span><span class="p">)</span>
+    <span class="n">post</span> <span class="s2">"/sweego/events"</span><span class="p">,</span> <span class="ss">params: </span><span class="s2">"{}"</span><span class="p">,</span> <span class="ss">headers: </span><span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="p">.</span><span class="nf">signed_headers</span><span class="p">(</span><span class="ss">body: </span><span class="s2">"{}"</span><span class="p">,</span> <span class="ss">secret: </span><span class="n">forged_secret</span><span class="p">)</span>
 
     <span class="n">assert_response</span> <span class="ss">:unauthorized</span>
   <span class="k">end</span>
@@ -408,17 +402,10 @@ bin/rails db:migrate</code></pre>
 
   <span class="k">def</span> <span class="nf">post_sweego_event</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
     <span class="n">body</span> <span class="o">=</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
-    <span class="nb">id</span> <span class="o">=</span> <span class="s2">"msg_test"</span>
-    <span class="n">timestamp</span> <span class="o">=</span> <span class="no">Time</span><span class="p">.</span><span class="nf">now</span><span class="p">.</span><span class="nf">to_i</span><span class="p">.</span><span class="nf">to_s</span>
     <span class="n">secret</span> <span class="o">=</span> <span class="no">Rails</span><span class="p">.</span><span class="nf">application</span><span class="p">.</span><span class="nf">config</span><span class="p">.</span><span class="nf">sweego</span><span class="p">.</span><span class="nf">webhook_secrets</span><span class="p">.</span><span class="nf">first</span>
-    <span class="n">signature</span> <span class="o">=</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="p">.</span><span class="nf">signature</span><span class="p">(</span><span class="nb">id</span><span class="p">:,</span> <span class="n">timestamp</span><span class="p">:,</span> <span class="n">body</span><span class="p">:,</span> <span class="n">secret</span><span class="p">:)</span>
+    <span class="n">headers</span> <span class="o">=</span> <span class="no">Sweego</span><span class="o">::</span><span class="no">Webhook</span><span class="p">.</span><span class="nf">signed_headers</span><span class="p">(</span><span class="n">body</span><span class="p">:,</span> <span class="n">secret</span><span class="p">:)</span>
 
-    <span class="n">post</span> <span class="s2">"/sweego/events"</span><span class="p">,</span> <span class="ss">params: </span><span class="n">body</span><span class="p">,</span> <span class="ss">headers: </span><span class="p">{</span>
-      <span class="s2">"Content-Type"</span> <span class="o">=&gt;</span> <span class="s2">"application/json"</span><span class="p">,</span>
-      <span class="s2">"webhook-id"</span> <span class="o">=&gt;</span> <span class="nb">id</span><span class="p">,</span>
-      <span class="s2">"webhook-timestamp"</span> <span class="o">=&gt;</span> <span class="n">timestamp</span><span class="p">,</span>
-      <span class="s2">"webhook-signature"</span> <span class="o">=&gt;</span> <span class="n">signature</span>
-    <span class="p">}</span>
+    <span class="n">post</span> <span class="s2">"/sweego/events"</span><span class="p">,</span> <span class="ss">params: </span><span class="n">body</span><span class="p">,</span> <span class="ss">headers: </span><span class="n">headers</span><span class="p">.</span><span class="nf">merge</span><span class="p">(</span><span class="s2">"Content-Type"</span> <span class="o">=&gt;</span> <span class="s2">"application/json"</span><span class="p">)</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
       </div>
